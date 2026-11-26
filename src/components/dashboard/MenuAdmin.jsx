@@ -1,32 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, Edit2, Trash2, Eye, X, Check, Search, FileText,
   Layers, FolderTree, BookOpen, ExternalLink, Calendar,
-  AlertCircle, RefreshCw, ChevronRight, FileCheck, Image as ImageIcon,
-  Download, RotateCcw, Filter, Globe
+  AlertCircle, RefreshCw, ChevronRight, Image as ImageIcon,
+  Download, Filter, Globe, Power
 } from 'lucide-react';
 import {
   menuAdminAPI,
   getFileUrl,
-  getStoredMenus,
-  saveStoredMenu,
-  deleteStoredMenu,
-  getStoredCategories,
-  saveStoredCategory,
-  deleteStoredCategory,
-  getStoredSubCategories,
-  saveStoredSubCategory,
-  deleteStoredSubCategory,
-  getStoredInfos,
-  saveStoredInfo,
-  deleteStoredInfo,
-  getStoredMaterials,
-  saveStoredMaterial,
-  deleteStoredMaterial,
-  onMenuHierarchyChange,
-  storeMenuFile,
-  resetMenuHierarchyToDefault
+  clearMenuLandingCache,
+  notifyMenuHierarchyChange
 } from '../../api';
 
 // Helper for generating URL slugs
@@ -52,24 +36,42 @@ const parseTableColumns = (raw) => {
         ];
       }
     } catch (e) {
-      // ignore
+      const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 0) {
+        return [
+          parts[0] || '№',
+          parts[1] || 'Sahifa nomi',
+          parts[2] || "Ko'rish"
+        ];
+      }
     }
   }
   return ['№', 'Sahifa nomi', "Ko'rish"];
 };
 
+const unwrapList = (res) => {
+  const data = res && typeof res === 'object' && 'data' in res ? res.data : res;
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.content)) return data.content;
+  return [];
+};
+
+const isVisibleStatus = (item) => !item?.status || item.status !== 'DELETED';
+
 export default function MenuAdmin() {
   const [activeTab, setActiveTab] = useState('menus'); // 'menus' | 'categories' | 'subcategories' | 'infos' | 'materials'
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [notification, setNotification] = useState({ show: false, message: '', type: 'success' });
   const [formLang, setFormLang] = useState('uz'); // 'uz' | 'ru' | 'en'
 
-  // Master data lists synchronized with menuStorage
-  const [allMenus, setAllMenus] = useState(() => getStoredMenus());
-  const [allCategories, setAllCategories] = useState(() => getStoredCategories());
-  const [allSubCategories, setAllSubCategories] = useState(() => getStoredSubCategories());
-  const [allInfos, setAllInfos] = useState(() => getStoredInfos());
-  const [allMaterials, setAllMaterials] = useState(() => getStoredMaterials());
+  // Raw API master data lists
+  const [rawMenus, setRawMenus] = useState([]);
+  const [rawCategories, setRawCategories] = useState([]);
+  const [rawSubCategories, setRawSubCategories] = useState([]);
+  const [rawInfos, setRawInfos] = useState([]);
+  const [rawMaterials, setRawMaterials] = useState([]);
 
   // Filters & search
   const [selectedMenuId, setSelectedMenuId] = useState('');
@@ -81,7 +83,6 @@ export default function MenuAdmin() {
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [editMode, setEditMode] = useState(false);
 
@@ -91,8 +92,7 @@ export default function MenuAdmin() {
     nameRu: '',
     nameEn: '',
     slug: '',
-    linkPath: '',
-    sortOrder: 1
+    sortOrder: 0
   });
 
   const [categoryForm, setCategoryForm] = useState({
@@ -101,8 +101,7 @@ export default function MenuAdmin() {
     nameRu: '',
     nameEn: '',
     slug: '',
-    linkPath: '',
-    sortOrder: 1
+    sortOrder: 0
   });
 
   const [subCategoryForm, setSubCategoryForm] = useState({
@@ -117,7 +116,7 @@ export default function MenuAdmin() {
     col2: "Ko'rish",
     linkPath: '',
     linkTargetType: 'INTERNAL',
-    sortOrder: 1
+    sortOrder: 0
   });
 
   const [infoForm, setInfoForm] = useState({
@@ -129,19 +128,18 @@ export default function MenuAdmin() {
     contentRu: '',
     contentEn: '',
     publishedAt: new Date().toISOString().slice(0, 10),
-    sortOrder: 1
+    sortOrder: 0
   });
   const [infoPhotoFile, setInfoPhotoFile] = useState(null);
   const [infoPhotoPreview, setInfoPhotoPreview] = useState(null);
-  const [infoDocFile, setInfoDocFile] = useState(null);
-  const [infoFileLink, setInfoFileLink] = useState(null);
-  const [infoFileName, setInfoFileName] = useState('');
 
   const [materialForm, setMaterialForm] = useState({
     infoId: '',
     year: new Date().getFullYear(),
-    title: '',
-    externalFileLink: ''
+    titleUz: '',
+    titleRu: '',
+    titleEn: '',
+    publishedAt: new Date().toISOString().slice(0, 10)
   });
   const [materialDocFile, setMaterialDocFile] = useState(null);
   const [materialCoverFile, setMaterialCoverFile] = useState(null);
@@ -154,35 +152,177 @@ export default function MenuAdmin() {
     }, 4500);
   };
 
-  const syncFromStorage = () => {
-    setAllMenus(getStoredMenus());
-    setAllCategories(getStoredCategories());
-    setAllSubCategories(getStoredSubCategories());
-    setAllInfos(getStoredInfos());
-    setAllMaterials(getStoredMaterials());
-  };
+  // Load all 5 hierarchy tables directly from backend API
+  const fetchAllData = useCallback(async (silent = false) => {
+    if (!silent) setFetching(true);
+    setFetchError(null);
+    try {
+      const results = await Promise.allSettled([
+        menuAdminAPI.getMenus(),
+        menuAdminAPI.getCategories(),
+        menuAdminAPI.getSubCategories(),
+        menuAdminAPI.getInfos(),
+        menuAdminAPI.getMaterials()
+      ]);
+
+      const [menusRes, catsRes, subsRes, infosRes, matsRes] = results;
+
+      if (menusRes.status === 'fulfilled') {
+        setRawMenus(unwrapList(menusRes.value).filter(isVisibleStatus));
+      }
+      if (catsRes.status === 'fulfilled') {
+        setRawCategories(unwrapList(catsRes.value).filter(isVisibleStatus));
+      }
+      if (subsRes.status === 'fulfilled') {
+        setRawSubCategories(unwrapList(subsRes.value).filter(isVisibleStatus));
+      }
+      if (infosRes.status === 'fulfilled') {
+        setRawInfos(unwrapList(infosRes.value).filter(isVisibleStatus));
+      }
+      if (matsRes.status === 'fulfilled') {
+        setRawMaterials(unwrapList(matsRes.value).filter(isVisibleStatus));
+      }
+
+      const rejected = results.filter((r) => r.status === 'rejected');
+      if (rejected.length === results.length) {
+        const firstErr = rejected[0]?.reason?.message || "API dan ma'lumotlarni yuklab bo'lmadi";
+        setFetchError(firstErr);
+      }
+    } catch (err) {
+      setFetchError(err.message || "API dan ma'lumotlarni yuklab bo'lmadi");
+    } finally {
+      setFetching(false);
+    }
+  }, []);
 
   useEffect(() => {
-    syncFromStorage();
-    const unsub = onMenuHierarchyChange(() => {
-      syncFromStorage();
+    fetchAllData();
+  }, [fetchAllData]);
+
+  // Enriched & sorted lists with parent labels and child counts
+  const { allMenus, allCategories, allSubCategories, allInfos, allMaterials } = useMemo(() => {
+    const catCountByMenu = new Map();
+    rawCategories.forEach((c) => {
+      const key = String(c.menuId);
+      catCountByMenu.set(key, (catCountByMenu.get(key) || 0) + 1);
     });
-    return () => unsub();
-  }, []);
+
+    const subCountByCat = new Map();
+    rawSubCategories.forEach((s) => {
+      const key = String(s.categoryId);
+      subCountByCat.set(key, (subCountByCat.get(key) || 0) + 1);
+    });
+
+    const infoCountBySub = new Map();
+    rawInfos.forEach((i) => {
+      const key = String(i.subCategoryId);
+      infoCountBySub.set(key, (infoCountBySub.get(key) || 0) + 1);
+    });
+
+    const matCountByInfo = new Map();
+    rawMaterials.forEach((mat) => {
+      const key = String(mat.infoId);
+      matCountByInfo.set(key, (matCountByInfo.get(key) || 0) + 1);
+    });
+
+    const menus = [...rawMenus]
+      .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
+      .map((m) => ({
+        ...m,
+        name: m.nameUz || m.name || '',
+        categoriesCount: catCountByMenu.get(String(m.id)) || 0
+      }));
+
+    const menuMap = new Map(menus.map((m) => [String(m.id), m]));
+
+    const categories = [...rawCategories]
+      .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
+      .map((c) => {
+        const parentMenu = menuMap.get(String(c.menuId));
+        return {
+          ...c,
+          name: c.nameUz || c.name || '',
+          menuName: parentMenu?.name || '',
+          subCategoriesCount: subCountByCat.get(String(c.id)) || 0
+        };
+      });
+
+    const catMap = new Map(categories.map((c) => [String(c.id), c]));
+
+    const subCategories = [...rawSubCategories]
+      .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
+      .map((s) => {
+        const parentCat = catMap.get(String(s.categoryId));
+        return {
+          ...s,
+          name: s.nameUz || s.name || '',
+          categoryName: parentCat?.name || '',
+          menuId: parentCat?.menuId || '',
+          menuName: parentCat?.menuName || '',
+          infosCount: infoCountBySub.get(String(s.id)) || 0
+        };
+      });
+
+    const subMap = new Map(subCategories.map((s) => [String(s.id), s]));
+
+    const infos = [...rawInfos]
+      .sort((a, b) => {
+        const orderDiff = (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+        if (orderDiff !== 0) return orderDiff;
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      })
+      .map((i) => {
+        const parentSub = subMap.get(String(i.subCategoryId));
+        return {
+          ...i,
+          title: i.titleUz || i.title || '',
+          content: i.contentUz || i.content || '',
+          subCategoryName: parentSub?.name || '',
+          categoryId: parentSub?.categoryId || '',
+          categoryName: parentSub?.categoryName || '',
+          menuId: parentSub?.menuId || '',
+          menuName: parentSub?.menuName || '',
+          materialsCount: matCountByInfo.get(String(i.id)) || 0
+        };
+      });
+
+    const infoMap = new Map(infos.map((i) => [String(i.id), i]));
+
+    const materials = [...rawMaterials]
+      .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0))
+      .map((mat) => {
+        const parentInfo = infoMap.get(String(mat.infoId));
+        return {
+          ...mat,
+          title: mat.titleUz || mat.title || '',
+          infoTitle: parentInfo?.title || '',
+          subCategoryId: parentInfo?.subCategoryId || '',
+          subCategoryName: parentInfo?.subCategoryName || ''
+        };
+      });
+
+    return {
+      allMenus: menus,
+      allCategories: categories,
+      allSubCategories: subCategories,
+      allInfos: infos,
+      allMaterials: materials
+    };
+  }, [rawMenus, rawCategories, rawSubCategories, rawInfos, rawMaterials]);
 
   // Cascading filter options
   const filterCategoryOptions = useMemo(() => {
     if (!selectedMenuId) return allCategories;
-    return allCategories.filter(c => String(c.menuId) === String(selectedMenuId));
+    return allCategories.filter((c) => String(c.menuId) === String(selectedMenuId));
   }, [allCategories, selectedMenuId]);
 
   const filterSubCategoryOptions = useMemo(() => {
     let list = allSubCategories;
     if (selectedMenuId) {
-      list = list.filter(s => String(s.menuId) === String(selectedMenuId));
+      list = list.filter((s) => String(s.menuId) === String(selectedMenuId));
     }
     if (selectedCategoryId) {
-      list = list.filter(s => String(s.categoryId) === String(selectedCategoryId));
+      list = list.filter((s) => String(s.categoryId) === String(selectedCategoryId));
     }
     return list;
   }, [allSubCategories, selectedMenuId, selectedCategoryId]);
@@ -190,13 +330,13 @@ export default function MenuAdmin() {
   const filterInfoOptions = useMemo(() => {
     let list = allInfos;
     if (selectedMenuId) {
-      list = list.filter(i => String(i.menuId) === String(selectedMenuId));
+      list = list.filter((i) => String(i.menuId) === String(selectedMenuId));
     }
     if (selectedCategoryId) {
-      list = list.filter(i => String(i.categoryId) === String(selectedCategoryId));
+      list = list.filter((i) => String(i.categoryId) === String(selectedCategoryId));
     }
     if (selectedSubCategoryId) {
-      list = list.filter(i => String(i.subCategoryId) === String(selectedSubCategoryId));
+      list = list.filter((i) => String(i.subCategoryId) === String(selectedSubCategoryId));
     }
     return list;
   }, [allInfos, selectedMenuId, selectedCategoryId, selectedSubCategoryId]);
@@ -204,38 +344,42 @@ export default function MenuAdmin() {
   // Filtered table rows per tab
   const filteredMenus = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allMenus.filter(m => {
+    return allMenus.filter((m) => {
       if (selectedMenuId && String(m.id) !== String(selectedMenuId)) return false;
       if (!q) return true;
       return (
         (m.name || '').toLowerCase().includes(q) ||
-        (m.slug || '').toLowerCase().includes(q) ||
-        (m.linkPath || '').toLowerCase().includes(q)
+        (m.nameRu || '').toLowerCase().includes(q) ||
+        (m.nameEn || '').toLowerCase().includes(q) ||
+        (m.slug || '').toLowerCase().includes(q)
       );
     });
   }, [allMenus, selectedMenuId, searchQuery]);
 
   const filteredCategories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return filterCategoryOptions.filter(c => {
+    return filterCategoryOptions.filter((c) => {
       if (selectedCategoryId && String(c.id) !== String(selectedCategoryId)) return false;
       if (!q) return true;
       return (
         (c.name || '').toLowerCase().includes(q) ||
+        (c.nameRu || '').toLowerCase().includes(q) ||
+        (c.nameEn || '').toLowerCase().includes(q) ||
         (c.menuName || '').toLowerCase().includes(q) ||
-        (c.slug || '').toLowerCase().includes(q) ||
-        (c.linkPath || '').toLowerCase().includes(q)
+        (c.slug || '').toLowerCase().includes(q)
       );
     });
   }, [filterCategoryOptions, selectedCategoryId, searchQuery]);
 
   const filteredSubCategories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return filterSubCategoryOptions.filter(s => {
+    return filterSubCategoryOptions.filter((s) => {
       if (selectedSubCategoryId && String(s.id) !== String(selectedSubCategoryId)) return false;
       if (!q) return true;
       return (
         (s.name || '').toLowerCase().includes(q) ||
+        (s.nameRu || '').toLowerCase().includes(q) ||
+        (s.nameEn || '').toLowerCase().includes(q) ||
         (s.categoryName || '').toLowerCase().includes(q) ||
         (s.menuName || '').toLowerCase().includes(q) ||
         (s.slug || '').toLowerCase().includes(q)
@@ -245,14 +389,15 @@ export default function MenuAdmin() {
 
   const filteredInfos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return filterInfoOptions.filter(i => {
+    return filterInfoOptions.filter((i) => {
       if (selectedInfoId && String(i.id) !== String(selectedInfoId)) return false;
       if (!q) return true;
       return (
         (i.title || '').toLowerCase().includes(q) ||
+        (i.titleRu || '').toLowerCase().includes(q) ||
+        (i.titleEn || '').toLowerCase().includes(q) ||
         (i.content || '').toLowerCase().includes(q) ||
-        (i.subCategoryName || '').toLowerCase().includes(q) ||
-        (i.fileName || '').toLowerCase().includes(q)
+        (i.subCategoryName || '').toLowerCase().includes(q)
       );
     });
   }, [filterInfoOptions, selectedInfoId, searchQuery]);
@@ -261,14 +406,16 @@ export default function MenuAdmin() {
     const q = searchQuery.trim().toLowerCase();
     let list = allMaterials;
     if (selectedInfoId) {
-      list = list.filter(m => String(m.infoId) === String(selectedInfoId));
+      list = list.filter((m) => String(m.infoId) === String(selectedInfoId));
     } else if (selectedSubCategoryId) {
-      list = list.filter(m => String(m.subCategoryId) === String(selectedSubCategoryId));
+      list = list.filter((m) => String(m.subCategoryId) === String(selectedSubCategoryId));
     }
-    return list.filter(m => {
+    return list.filter((m) => {
       if (!q) return true;
       return (
         (m.title || '').toLowerCase().includes(q) ||
+        (m.titleRu || '').toLowerCase().includes(q) ||
+        (m.titleEn || '').toLowerCase().includes(q) ||
         (m.infoTitle || '').toLowerCase().includes(q) ||
         String(m.year || '').includes(q)
       );
@@ -320,7 +467,13 @@ export default function MenuAdmin() {
     setActiveTab('materials');
   };
 
-  // Open Create Modal (optionally pre-filling parent ID)
+  const notifyAndReload = async () => {
+    clearMenuLandingCache();
+    notifyMenuHierarchyChange();
+    await fetchAllData(true);
+  };
+
+  // Open Create Modal
   const handleOpenCreate = (targetTab = activeTab, prefillParentId = null) => {
     if (targetTab !== activeTab) setActiveTab(targetTab);
     setEditMode(false);
@@ -333,24 +486,22 @@ export default function MenuAdmin() {
         nameRu: '',
         nameEn: '',
         slug: '',
-        linkPath: '',
         sortOrder: (allMenus.length || 0) + 1
       });
     } else if (targetTab === 'categories') {
       const mId = prefillParentId || selectedMenuId || (allMenus[0]?.id ? String(allMenus[0].id) : '');
-      const catsForMenu = allCategories.filter(c => String(c.menuId) === String(mId));
+      const catsForMenu = allCategories.filter((c) => String(c.menuId) === String(mId));
       setCategoryForm({
         menuId: String(mId),
         nameUz: '',
         nameRu: '',
         nameEn: '',
         slug: '',
-        linkPath: '',
         sortOrder: (catsForMenu.length || 0) + 1
       });
     } else if (targetTab === 'subcategories') {
       const cId = prefillParentId || selectedCategoryId || (filterCategoryOptions[0]?.id || allCategories[0]?.id || '');
-      const subsForCat = allSubCategories.filter(s => String(s.categoryId) === String(cId));
+      const subsForCat = allSubCategories.filter((s) => String(s.categoryId) === String(cId));
       setSubCategoryForm({
         categoryId: String(cId),
         nameUz: '',
@@ -367,7 +518,7 @@ export default function MenuAdmin() {
       });
     } else if (targetTab === 'infos') {
       const sId = prefillParentId || selectedSubCategoryId || (filterSubCategoryOptions[0]?.id || allSubCategories[0]?.id || '');
-      const infosForSub = allInfos.filter(i => String(i.subCategoryId) === String(sId));
+      const infosForSub = allInfos.filter((i) => String(i.subCategoryId) === String(sId));
       setInfoForm({
         subCategoryId: String(sId),
         titleUz: '',
@@ -381,16 +532,15 @@ export default function MenuAdmin() {
       });
       setInfoPhotoFile(null);
       setInfoPhotoPreview(null);
-      setInfoDocFile(null);
-      setInfoFileLink(null);
-      setInfoFileName('');
     } else if (targetTab === 'materials') {
       const iId = prefillParentId || selectedInfoId || (filterInfoOptions[0]?.id || allInfos[0]?.id || '');
       setMaterialForm({
         infoId: String(iId),
         year: new Date().getFullYear(),
-        title: '',
-        externalFileLink: ''
+        titleUz: '',
+        titleRu: '',
+        titleEn: '',
+        publishedAt: new Date().toISOString().slice(0, 10)
       });
       setMaterialDocFile(null);
       setMaterialCoverFile(null);
@@ -411,8 +561,7 @@ export default function MenuAdmin() {
         nameRu: item.nameRu || '',
         nameEn: item.nameEn || '',
         slug: item.slug || '',
-        linkPath: item.linkPath && item.linkPath !== '#' ? item.linkPath : '',
-        sortOrder: item.sortOrder || 1
+        sortOrder: item.sortOrder ?? 0
       });
     } else if (activeTab === 'categories') {
       setCategoryForm({
@@ -421,8 +570,7 @@ export default function MenuAdmin() {
         nameRu: item.nameRu || '',
         nameEn: item.nameEn || '',
         slug: item.slug || '',
-        linkPath: item.linkPath && item.linkPath !== '#' ? item.linkPath : '',
-        sortOrder: item.sortOrder || 1
+        sortOrder: item.sortOrder ?? 0
       });
     } else if (activeTab === 'subcategories') {
       const cols = parseTableColumns(item.tableColumns);
@@ -438,7 +586,7 @@ export default function MenuAdmin() {
         col2: cols[2] || "Ko'rish",
         linkPath: item.linkPath || '',
         linkTargetType: item.linkTargetType || 'INTERNAL',
-        sortOrder: item.sortOrder || 1
+        sortOrder: item.sortOrder ?? 0
       });
     } else if (activeTab === 'infos') {
       const rawDate = item.publishedAt || item.createdAt || '';
@@ -451,19 +599,19 @@ export default function MenuAdmin() {
         contentRu: item.contentRu || '',
         contentEn: item.contentEn || '',
         publishedAt: rawDate ? String(rawDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
-        sortOrder: item.sortOrder ?? 1
+        sortOrder: item.sortOrder ?? 0
       });
       setInfoPhotoFile(null);
       setInfoPhotoPreview(item.photoLink ? getFileUrl(item.photoLink) : null);
-      setInfoDocFile(null);
-      setInfoFileLink(item.fileLink || null);
-      setInfoFileName(item.fileName || '');
     } else if (activeTab === 'materials') {
+      const rawDate = item.publishedAt || item.createdAt || '';
       setMaterialForm({
         infoId: String(item.infoId || selectedInfoId || (allInfos[0]?.id || '')),
         year: item.year || new Date().getFullYear(),
-        title: item.title || '',
-        externalFileLink: item.fileLink && !String(item.fileLink).startsWith('idb://') ? item.fileLink : ''
+        titleUz: item.titleUz || item.title || '',
+        titleRu: item.titleRu || '',
+        titleEn: item.titleEn || '',
+        publishedAt: rawDate ? String(rawDate).slice(0, 10) : new Date().toISOString().slice(0, 10)
       });
       setMaterialDocFile(null);
       setMaterialCoverFile(null);
@@ -472,83 +620,67 @@ export default function MenuAdmin() {
     setIsModalOpen(true);
   };
 
-  // Save handler
+  // Save handler (100% API)
   const handleSave = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
       if (activeTab === 'menus') {
         const nameUz = menuForm.nameUz.trim();
-        if (!nameUz) throw new Error('Menyu nomini kiriting!');
+        if (!nameUz) throw new Error('Menyu nomini (O\'zbekcha) kiriting!');
+        const slug = (menuForm.slug || '').trim() || slugify(nameUz);
+        if (!slug) throw new Error('Slug kiriting!');
 
         const payload = {
-          name: nameUz,
           nameUz,
           nameRu: menuForm.nameRu.trim(),
           nameEn: menuForm.nameEn.trim(),
-          slug: menuForm.slug?.trim() || slugify(nameUz),
-          linkPath: menuForm.linkPath?.trim() || null,
-          sortOrder: Number(menuForm.sortOrder) || 1
+          slug,
+          sortOrder: Number(menuForm.sortOrder) || 0
         };
 
-        saveStoredMenu({
-          id: editMode && selectedItem ? selectedItem.id : undefined,
-          ...payload
-        });
-
-        try {
-          if (editMode && selectedItem) {
-            await menuAdminAPI.updateMenu(selectedItem.id, payload);
-          } else {
-            await menuAdminAPI.createMenu(payload);
-          }
-        } catch (apiErr) {
-          // Local storage is already updated
+        if (editMode && selectedItem) {
+          await menuAdminAPI.updateMenu(selectedItem.id, payload);
+        } else {
+          await menuAdminAPI.createMenu(payload);
         }
 
-        syncFromStorage();
+        await notifyAndReload();
         showNotification(editMode ? 'Menyu muvaffaqiyatli tahrirlandi!' : 'Yangi menyu yaratildi!');
       } else if (activeTab === 'categories') {
         if (!categoryForm.menuId) {
           throw new Error('Iltimos, biriktirilgan menyuni tanlang!');
         }
         const nameUz = categoryForm.nameUz.trim();
-        if (!nameUz) throw new Error('Kategoriya nomini kiriting!');
+        if (!nameUz) throw new Error('Kategoriya nomini (O\'zbekcha) kiriting!');
+        const slug = (categoryForm.slug || '').trim() || slugify(nameUz);
+        if (!slug) throw new Error('Slug kiriting!');
 
         const payload = {
           menuId: Number(categoryForm.menuId),
-          name: nameUz,
           nameUz,
           nameRu: categoryForm.nameRu.trim(),
           nameEn: categoryForm.nameEn.trim(),
-          slug: categoryForm.slug?.trim() || slugify(nameUz),
-          linkPath: categoryForm.linkPath?.trim() || null,
-          sortOrder: Number(categoryForm.sortOrder) || 1
+          slug,
+          sortOrder: Number(categoryForm.sortOrder) || 0
         };
 
-        saveStoredCategory({
-          id: editMode && selectedItem ? selectedItem.id : undefined,
-          ...payload
-        });
-
-        try {
-          if (editMode && selectedItem) {
-            await menuAdminAPI.updateCategory(selectedItem.id, payload);
-          } else {
-            await menuAdminAPI.createCategory(payload);
-          }
-        } catch (apiErr) {
-          // Local storage is already updated
+        if (editMode && selectedItem) {
+          await menuAdminAPI.updateCategory(selectedItem.id, payload);
+        } else {
+          await menuAdminAPI.createCategory(payload);
         }
 
-        syncFromStorage();
+        await notifyAndReload();
         showNotification(editMode ? 'Kategoriya tahrirlandi!' : 'Yangi kategoriya yaratildi!');
       } else if (activeTab === 'subcategories') {
         if (!subCategoryForm.categoryId) {
           throw new Error('Iltimos, biriktirilgan kategoriyani tanlang!');
         }
         const nameUz = subCategoryForm.nameUz.trim();
-        if (!nameUz) throw new Error('Quyi kategoriya nomini kiriting!');
+        if (!nameUz) throw new Error('Quyi bo\'lim nomini (O\'zbekcha) kiriting!');
+        const slug = (subCategoryForm.slug || '').trim() || slugify(nameUz);
+        if (!slug) throw new Error('Slug kiriting!');
 
         const tableColumnsJson = JSON.stringify([
           subCategoryForm.col0?.trim() || '№',
@@ -558,187 +690,128 @@ export default function MenuAdmin() {
 
         const payload = {
           categoryId: Number(subCategoryForm.categoryId),
-          name: nameUz,
           nameUz,
           nameRu: subCategoryForm.nameRu.trim(),
           nameEn: subCategoryForm.nameEn.trim(),
-          slug: subCategoryForm.slug?.trim() || slugify(nameUz),
+          slug,
           contentType: subCategoryForm.contentType,
-          tableColumns: tableColumnsJson,
+          tableColumns: subCategoryForm.contentType === 'TABLE' ? tableColumnsJson : null,
           linkPath: subCategoryForm.contentType === 'LINK' ? (subCategoryForm.linkPath?.trim() || null) : null,
           linkTargetType: subCategoryForm.contentType === 'LINK' ? (subCategoryForm.linkTargetType || 'INTERNAL') : null,
-          sortOrder: Number(subCategoryForm.sortOrder) || 1
+          sortOrder: Number(subCategoryForm.sortOrder) || 0
         };
 
-        saveStoredSubCategory({
-          id: editMode && selectedItem ? selectedItem.id : undefined,
-          ...payload
-        });
-
-        try {
-          if (editMode && selectedItem) {
-            await menuAdminAPI.updateSubCategory(selectedItem.id, payload);
-          } else {
-            await menuAdminAPI.createSubCategory(payload);
-          }
-        } catch (apiErr) {
-          // Local storage is already updated
+        if (editMode && selectedItem) {
+          await menuAdminAPI.updateSubCategory(selectedItem.id, payload);
+        } else {
+          await menuAdminAPI.createSubCategory(payload);
         }
 
-        syncFromStorage();
-        showNotification(editMode ? 'Quyi bo\'lim tahrirlandi!' : 'Yangi quyi bo\'lim yaratildi!');
+        await notifyAndReload();
+        showNotification(editMode ? "Quyi bo'lim tahrirlandi!" : "Yangi quyi bo'lim yaratildi!");
       } else if (activeTab === 'infos') {
         if (!infoForm.subCategoryId) {
-          throw new Error('Iltimos, biriktirilgan quyi bo\'limni (SubCategory) tanlang!');
+          throw new Error("Iltimos, biriktirilgan quyi bo'limni (SubCategory) tanlang!");
         }
         const titleUz = infoForm.titleUz.trim();
-        if (!titleUz) throw new Error('Yozuv sarlavhasini kiriting!');
+        if (!titleUz) throw new Error("Yozuv sarlavhasini (O'zbekcha) kiriting!");
 
-        let storedPhotoKey = editMode && selectedItem ? selectedItem.photoLink : null;
-        if (!infoPhotoPreview) {
-          storedPhotoKey = null;
-        }
-        if (infoPhotoFile) {
-          storedPhotoKey = await storeMenuFile(infoPhotoFile);
-        }
+        const formData = new FormData();
+        formData.append('subCategoryId', String(infoForm.subCategoryId));
+        formData.append('titleUz', titleUz);
+        if (infoForm.titleRu.trim()) formData.append('titleRu', infoForm.titleRu.trim());
+        if (infoForm.titleEn.trim()) formData.append('titleEn', infoForm.titleEn.trim());
+        if (infoForm.contentUz.trim()) formData.append('contentUz', infoForm.contentUz.trim());
+        if (infoForm.contentRu.trim()) formData.append('contentRu', infoForm.contentRu.trim());
+        if (infoForm.contentEn.trim()) formData.append('contentEn', infoForm.contentEn.trim());
+        if (infoForm.publishedAt) formData.append('publishedAt', infoForm.publishedAt);
+        formData.append('sortOrder', String(Number(infoForm.sortOrder) || 0));
+        if (infoPhotoFile) formData.append('photo', infoPhotoFile);
 
-        let storedDocKey = infoFileLink;
-        let currentFileName = infoFileName;
-        if (infoDocFile) {
-          currentFileName = infoDocFile.name;
-          storedDocKey = await storeMenuFile(infoDocFile);
-        }
-
-        saveStoredInfo({
-          id: editMode && selectedItem ? selectedItem.id : undefined,
-          subCategoryId: Number(infoForm.subCategoryId),
-          title: titleUz,
-          titleUz,
-          titleRu: infoForm.titleRu.trim(),
-          titleEn: infoForm.titleEn.trim(),
-          content: infoForm.contentUz,
-          contentUz: infoForm.contentUz,
-          contentRu: infoForm.contentRu,
-          contentEn: infoForm.contentEn,
-          publishedAt: infoForm.publishedAt ? `${infoForm.publishedAt}T10:00:00` : new Date().toISOString(),
-          sortOrder: Number(infoForm.sortOrder) || 0,
-          photoLink: storedPhotoKey,
-          fileLink: storedDocKey,
-          fileName: currentFileName
-        });
-
-        try {
-          const formData = new FormData();
-          formData.append('subCategoryId', String(infoForm.subCategoryId));
-          formData.append('title', titleUz);
-          formData.append('titleUz', titleUz);
-          if (infoForm.titleRu) formData.append('titleRu', infoForm.titleRu);
-          if (infoForm.titleEn) formData.append('titleEn', infoForm.titleEn);
-          if (infoForm.contentUz) {
-            formData.append('content', infoForm.contentUz);
-            formData.append('contentUz', infoForm.contentUz);
-          }
-          formData.append('sortOrder', String(infoForm.sortOrder || 0));
-          if (infoPhotoFile) formData.append('photo', infoPhotoFile);
-          if (infoDocFile) {
-            formData.append('file', infoDocFile);
-            formData.append('fileName', infoDocFile.name);
-          }
-
-          if (editMode && selectedItem) {
-            await menuAdminAPI.updateInfo(selectedItem.id, formData);
-          } else {
-            await menuAdminAPI.createInfo(formData);
-          }
-        } catch (apiErr) {
-          // Local storage is already updated
+        if (editMode && selectedItem) {
+          await menuAdminAPI.updateInfo(selectedItem.id, formData);
+        } else {
+          await menuAdminAPI.createInfo(formData);
         }
 
-        syncFromStorage();
+        await notifyAndReload();
         showNotification(editMode ? 'Yozuv (Info) tahrirlandi!' : 'Yangi yozuv (Info) yaratildi!');
       } else if (activeTab === 'materials') {
         if (!materialForm.infoId) {
           throw new Error('Iltimos, biriktirilgan yozuvni (Info) tanlang!');
         }
+        const titleUz = materialForm.titleUz.trim();
+        if (!titleUz) throw new Error("Material sarlavhasini (O'zbekcha) kiriting!");
 
-        let storedFileKey = editMode && selectedItem ? selectedItem.fileLink : null;
-        let storedFileName = editMode && selectedItem ? selectedItem.fileName : '';
-        if (materialForm.externalFileLink?.trim()) {
-          storedFileKey = materialForm.externalFileLink.trim();
-        }
-        if (materialDocFile) {
-          storedFileName = materialDocFile.name;
-          storedFileKey = await storeMenuFile(materialDocFile);
-        }
+        const formData = new FormData();
+        formData.append('infoId', String(materialForm.infoId));
+        formData.append('year', String(Number(materialForm.year) || new Date().getFullYear()));
+        formData.append('titleUz', titleUz);
+        if (materialForm.titleRu.trim()) formData.append('titleRu', materialForm.titleRu.trim());
+        if (materialForm.titleEn.trim()) formData.append('titleEn', materialForm.titleEn.trim());
+        if (materialForm.publishedAt) formData.append('publishedAt', materialForm.publishedAt);
+        if (materialDocFile) formData.append('file', materialDocFile);
+        if (materialCoverFile) formData.append('cover', materialCoverFile);
 
-        let storedCoverKey = editMode && selectedItem ? selectedItem.coverLink : null;
-        if (!materialCoverPreview) {
-          storedCoverKey = null;
-        }
-        if (materialCoverFile) {
-          storedCoverKey = await storeMenuFile(materialCoverFile);
-        }
-
-        saveStoredMaterial({
-          id: editMode && selectedItem ? selectedItem.id : undefined,
-          infoId: Number(materialForm.infoId),
-          year: Number(materialForm.year) || new Date().getFullYear(),
-          title: materialForm.title.trim(),
-          fileLink: storedFileKey,
-          fileName: storedFileName,
-          coverLink: storedCoverKey
-        });
-
-        try {
-          const formData = new FormData();
-          formData.append('infoId', String(materialForm.infoId));
-          formData.append('year', String(materialForm.year));
-          formData.append('title', materialForm.title.trim());
-          if (materialDocFile) formData.append('file', materialDocFile);
-          if (materialCoverFile) formData.append('cover', materialCoverFile);
-
-          if (editMode && selectedItem) {
-            await menuAdminAPI.updateMaterial(selectedItem.id, formData);
-          } else {
-            await menuAdminAPI.createMaterial(formData);
-          }
-        } catch (apiErr) {
-          // Local storage is already updated
+        if (editMode && selectedItem) {
+          await menuAdminAPI.updateMaterial(selectedItem.id, formData);
+        } else {
+          await menuAdminAPI.createMaterial(formData);
         }
 
-        syncFromStorage();
+        await notifyAndReload();
         showNotification(editMode ? 'Material tahrirlandi!' : 'Yangi material yuklandi!');
       }
+
       setIsModalOpen(false);
     } catch (err) {
-      showNotification(err.message || 'Xatolik yuz berdi', 'error');
+      showNotification(err.message || 'Saqlashda xatolik yuz berdi', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  // Delete handler
+  // Toggle ACTIVE / DISABLED status via API
+  const handleToggleStatus = async (item) => {
+    setLoading(true);
+    try {
+      if (activeTab === 'menus') {
+        await menuAdminAPI.toggleMenuStatus(item.id);
+      } else if (activeTab === 'categories') {
+        await menuAdminAPI.toggleCategoryStatus(item.id);
+      } else if (activeTab === 'subcategories') {
+        await menuAdminAPI.toggleSubCategoryStatus(item.id);
+      } else if (activeTab === 'infos') {
+        await menuAdminAPI.toggleInfoStatus(item.id);
+      } else if (activeTab === 'materials') {
+        await menuAdminAPI.toggleMaterialStatus(item.id);
+      }
+      await notifyAndReload();
+      showNotification('Holat muvaffaqiyatli o\'zgartirildi!');
+    } catch (err) {
+      showNotification(err.message || 'Holatni o\'zgartirishda xatolik', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Delete handler (100% API)
   const handleDeleteConfirm = async () => {
     if (!selectedItem) return;
     setLoading(true);
     try {
       if (activeTab === 'menus') {
-        deleteStoredMenu(selectedItem.id);
-        try { await menuAdminAPI.deleteMenu(selectedItem.id); } catch (e) {}
+        await menuAdminAPI.deleteMenu(selectedItem.id);
       } else if (activeTab === 'categories') {
-        deleteStoredCategory(selectedItem.id);
-        try { await menuAdminAPI.deleteCategory(selectedItem.id); } catch (e) {}
+        await menuAdminAPI.deleteCategory(selectedItem.id);
       } else if (activeTab === 'subcategories') {
-        deleteStoredSubCategory(selectedItem.id);
-        try { await menuAdminAPI.deleteSubCategory(selectedItem.id); } catch (e) {}
+        await menuAdminAPI.deleteSubCategory(selectedItem.id);
       } else if (activeTab === 'infos') {
-        deleteStoredInfo(selectedItem.id);
-        try { await menuAdminAPI.deleteInfo(selectedItem.id); } catch (e) {}
+        await menuAdminAPI.deleteInfo(selectedItem.id);
       } else if (activeTab === 'materials') {
-        deleteStoredMaterial(selectedItem.id);
-        try { await menuAdminAPI.deleteMaterial(selectedItem.id); } catch (e) {}
+        await menuAdminAPI.deleteMaterial(selectedItem.id);
       }
-      syncFromStorage();
+      await notifyAndReload();
       showNotification("Muvaffaqiyatli o'chirildi! Sayt menyusi yangilandi.");
       setDeleteModalOpen(false);
     } catch (err) {
@@ -748,12 +821,20 @@ export default function MenuAdmin() {
     }
   };
 
-  const handleResetDefault = () => {
-    resetMenuHierarchyToDefault();
-    clearAllFilters();
-    syncFromStorage();
-    setResetModalOpen(false);
-    showNotification("Menyular va sahifalar boshlang'ich holatga tiklandi!");
+  const renderStatusBadge = (status) => {
+    if (!status) return null;
+    const isActive = status === 'ACTIVE';
+    return (
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+          isActive
+            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+            : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
+        }`}
+      >
+        {isActive ? 'Faol' : 'Nofaol'}
+      </span>
+    );
   };
 
   return (
@@ -786,29 +867,21 @@ export default function MenuAdmin() {
             Menyular va Sahifalar boshqaruvi
           </h2>
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 m-0">
-            Menyu → Kategoriya → Quyi bo'lim → Sahifa/Yozuv → Yillik materiallar ierarxiyasi
+            Menyu → Kategoriya → Quyi bo'lim → Sahifa/Yozuv → Yillik materiallar ierarxiyasi (API)
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setResetModalOpen(true)}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors shadow-xs cursor-pointer"
-            title="Standart menyularni tiklash"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Standart holat</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              syncFromStorage();
-              showNotification("Ma'lumotlar yangilandi");
+            onClick={async () => {
+              await fetchAllData();
+              showNotification("Ma'lumotlar serverdan yangilandi");
             }}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs sm:text-sm font-medium transition-colors shadow-xs cursor-pointer"
+            disabled={fetching}
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs sm:text-sm font-medium transition-colors shadow-xs cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${fetching || loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Yangilash</span>
           </button>
           <button
@@ -821,6 +894,23 @@ export default function MenuAdmin() {
           </button>
         </div>
       </div>
+
+      {/* ── Fetch Error Banner ── */}
+      {fetchError && (
+        <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl p-4 flex items-center justify-between gap-4 text-sm text-red-700 dark:text-red-300">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
+            <span>{fetchError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchAllData()}
+            className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition cursor-pointer shrink-0"
+          >
+            Qayta urinish
+          </button>
+        </div>
+      )}
 
       {/* ── Tabs Navigation with Live Counts ── */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-700">
@@ -933,7 +1023,7 @@ export default function MenuAdmin() {
               <option value="">Barcha kategoriyalar ({filterCategoryOptions.length})</option>
               {filterCategoryOptions.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.menuName} → {c.name}
+                  {c.menuName ? `${c.menuName} → ` : ''}{c.name}
                 </option>
               ))}
             </select>
@@ -988,16 +1078,25 @@ export default function MenuAdmin() {
                 <th className="py-3.5 px-4">Nomi / Sarlavha</th>
                 <th className="py-3.5 px-4">Biriktirilgan joyi / Turi</th>
                 <th className="py-3.5 px-4">Ichki bo'limlar / Fayllar</th>
-                <th className="py-3.5 px-4 text-center w-20">Tartib</th>
-                <th className="py-3.5 px-4 text-center w-36">Amallar</th>
+                <th className="py-3.5 px-4 text-center w-24">Tartib / Holat</th>
+                <th className="py-3.5 px-4 text-center w-40">Amallar</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 text-slate-700 dark:text-slate-200">
+              {fetching && (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <div className="w-7 h-7 border-3 border-slate-200 border-t-[#0eb99c] rounded-full animate-spin mx-auto mb-2" />
+                    <span className="text-xs font-medium">API dan yuklanmoqda...</span>
+                  </td>
+                </tr>
+              )}
+
               {/* TAB 1: MENUS */}
-              {activeTab === 'menus' && (
+              {!fetching && activeTab === 'menus' && (
                 filteredMenus.length > 0 ? (
                   filteredMenus.map((m) => {
-                    const previewUrl = m.linkPath || `/menu/${m.id}`;
+                    const previewUrl = `/menu/${m.id}`;
                     return (
                       <tr key={m.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
                         <td className="py-3.5 px-4 text-center font-mono text-slate-400">{m.id}</td>
@@ -1013,11 +1112,6 @@ export default function MenuAdmin() {
                           <span className="font-mono text-slate-500 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
                             {m.slug}
                           </span>
-                          {m.linkPath && (
-                            <span className="block text-blue-600 dark:text-blue-400 font-mono text-[11px] mt-1">
-                              Havola: {m.linkPath}
-                            </span>
-                          )}
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2">
@@ -1039,7 +1133,12 @@ export default function MenuAdmin() {
                             </button>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-center font-semibold">{m.sortOrder}</td>
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="font-semibold">{m.sortOrder ?? 0}</span>
+                            {renderStatusBadge(m.status)}
+                          </div>
+                        </td>
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1">
                             <Link
@@ -1050,6 +1149,14 @@ export default function MenuAdmin() {
                             >
                               <ExternalLink className="w-4 h-4" />
                             </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(m)}
+                              className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/40 cursor-pointer"
+                              title="Faol/Nofaol holatini o'zgartirish"
+                            >
+                              <Power className="w-4 h-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(m)}
@@ -1081,10 +1188,10 @@ export default function MenuAdmin() {
               )}
 
               {/* TAB 2: CATEGORIES */}
-              {activeTab === 'categories' && (
+              {!fetching && activeTab === 'categories' && (
                 filteredCategories.length > 0 ? (
                   filteredCategories.map((c) => {
-                    const previewUrl = c.linkPath && c.linkPath !== '#' ? c.linkPath : `/category/${c.id}`;
+                    const previewUrl = `/category/${c.id}`;
                     return (
                       <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
                         <td className="py-3.5 px-4 text-center font-mono text-slate-400">{c.id}</td>
@@ -1097,11 +1204,6 @@ export default function MenuAdmin() {
                             <FolderTree className="w-3.5 h-3.5 text-[#0eb99c]" />
                             {c.menuName || `Menyu #${c.menuId}`}
                           </span>
-                          {c.linkPath && c.linkPath !== '#' && (
-                            <span className="block text-blue-600 dark:text-blue-400 font-mono text-[11px] mt-1">
-                              To'g'ridan-to'g'ri: {c.linkPath}
-                            </span>
-                          )}
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2">
@@ -1123,7 +1225,12 @@ export default function MenuAdmin() {
                             </button>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-center font-semibold">{c.sortOrder}</td>
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="font-semibold">{c.sortOrder ?? 0}</span>
+                            {renderStatusBadge(c.status)}
+                          </div>
+                        </td>
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1">
                             <Link
@@ -1134,6 +1241,14 @@ export default function MenuAdmin() {
                             >
                               <ExternalLink className="w-4 h-4" />
                             </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(c)}
+                              className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/40 cursor-pointer"
+                              title="Faol/Nofaol holatini o'zgartirish"
+                            >
+                              <Power className="w-4 h-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(c)}
@@ -1165,27 +1280,41 @@ export default function MenuAdmin() {
               )}
 
               {/* TAB 3: SUBCATEGORIES */}
-              {activeTab === 'subcategories' && (
+              {!fetching && activeTab === 'subcategories' && (
                 filteredSubCategories.length > 0 ? (
                   filteredSubCategories.map((s) => {
                     const previewUrl = s.contentType === 'LINK' && s.linkPath ? s.linkPath : `/subcategories/${s.id}`;
+                    const isExternal = /^https?:\/\//i.test(previewUrl);
                     return (
                       <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
                         <td className="py-3.5 px-4 text-center font-mono text-slate-400">{s.id}</td>
                         <td className="py-3.5 px-4">
                           <span className="font-bold text-slate-800 dark:text-slate-100 block">{s.name}</span>
-                          <Link
-                            to={previewUrl}
-                            target="_blank"
-                            className="text-[11px] text-[#0eb99c] hover:underline inline-flex items-center gap-1 mt-0.5 font-semibold"
-                          >
-                            <span>Sahifani ochish</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
+                          {isExternal ? (
+                            <a
+                              href={previewUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-[#0eb99c] hover:underline inline-flex items-center gap-1 mt-0.5 font-semibold"
+                            >
+                              <span>Sahifani ochish</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          ) : (
+                            <Link
+                              to={previewUrl}
+                              target="_blank"
+                              className="text-[11px] text-[#0eb99c] hover:underline inline-flex items-center gap-1 mt-0.5 font-semibold"
+                            >
+                              <span>Sahifani ochish</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-xs">
                           <div className="text-slate-500 dark:text-slate-400 font-medium mb-1">
-                            {s.menuName} → <strong className="text-slate-700 dark:text-slate-200">{s.categoryName}</strong>
+                            {s.menuName ? `${s.menuName} → ` : ''}
+                            <strong className="text-slate-700 dark:text-slate-200">{s.categoryName || `Kat #${s.categoryId}`}</strong>
                           </div>
                           <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300">
                             {s.contentType === 'TABLE' ? 'TABLE (Jadval)' : s.contentType === 'FEED' ? 'FEED (Kartalar)' : 'LINK (Havola)'}
@@ -1214,17 +1343,42 @@ export default function MenuAdmin() {
                             </button>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-center font-semibold">{s.sortOrder}</td>
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="font-semibold">{s.sortOrder ?? 0}</span>
+                            {renderStatusBadge(s.status)}
+                          </div>
+                        </td>
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1">
-                            <Link
-                              to={previewUrl}
-                              target="_blank"
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-[#0eb99c] hover:bg-slate-100 dark:hover:bg-slate-700"
-                              title="Sahifani ko'rish"
+                            {isExternal ? (
+                              <a
+                                href={previewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0eb99c] hover:bg-slate-100 dark:hover:bg-slate-700"
+                                title="Sahifani ko'rish"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </a>
+                            ) : (
+                              <Link
+                                to={previewUrl}
+                                target="_blank"
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0eb99c] hover:bg-slate-100 dark:hover:bg-slate-700"
+                                title="Sahifani ko'rish"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(s)}
+                              className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/40 cursor-pointer"
+                              title="Faol/Nofaol holatini o'zgartirish"
                             >
-                              <Eye className="w-4 h-4" />
-                            </Link>
+                              <Power className="w-4 h-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(s)}
@@ -1256,7 +1410,7 @@ export default function MenuAdmin() {
               )}
 
               {/* TAB 4: INFOS */}
-              {activeTab === 'infos' && (
+              {!fetching && activeTab === 'infos' && (
                 filteredInfos.length > 0 ? (
                   filteredInfos.map((info) => (
                     <tr key={info.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
@@ -1271,24 +1425,11 @@ export default function MenuAdmin() {
                         <span className="font-semibold text-slate-700 dark:text-slate-200 block">
                           {info.subCategoryName || `Sub #${info.subCategoryId}`}
                         </span>
-                        <div className="mt-1 space-y-1">
-                          {info.photoLink && (
-                            <span className="text-emerald-600 font-semibold flex items-center gap-1 text-[11px]">
-                              <ImageIcon className="w-3.5 h-3.5" /> Rasm biriktirilgan
-                            </span>
-                          )}
-                          {info.fileLink && (
-                            <a
-                              href={getFileUrl(info.fileLink)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1 text-[11px]"
-                            >
-                              <FileCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                              <span className="truncate max-w-[160px]">{info.fileName || "Faylni ko'rish"}</span>
-                            </a>
-                          )}
-                        </div>
+                        {info.photoLink && (
+                          <span className="text-emerald-600 font-semibold flex items-center gap-1 text-[11px] mt-1">
+                            <ImageIcon className="w-3.5 h-3.5" /> Rasm biriktirilgan
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
@@ -1310,7 +1451,12 @@ export default function MenuAdmin() {
                           </button>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-center font-semibold">{info.sortOrder}</td>
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="font-semibold">{info.sortOrder ?? 0}</span>
+                          {renderStatusBadge(info.status)}
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Link
@@ -1321,6 +1467,14 @@ export default function MenuAdmin() {
                           >
                             <Eye className="w-4 h-4" />
                           </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(info)}
+                            className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/40 cursor-pointer"
+                            title="Faol/Nofaol holatini o'zgartirish"
+                          >
+                            <Power className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(info)}
@@ -1351,15 +1505,20 @@ export default function MenuAdmin() {
               )}
 
               {/* TAB 5: MATERIALS */}
-              {activeTab === 'materials' && (
+              {!fetching && activeTab === 'materials' && (
                 filteredMaterials.length > 0 ? (
                   filteredMaterials.map((mat) => {
                     const resolvedFileUrl = mat.fileLink ? getFileUrl(mat.fileLink) : '';
                     return (
                       <tr key={mat.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
                         <td className="py-3.5 px-4 text-center font-mono text-slate-400">{mat.id}</td>
-                        <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-100">
-                          {mat.title}
+                        <td className="py-3.5 px-4">
+                          <span className="font-bold text-slate-800 dark:text-slate-100 block">{mat.title}</span>
+                          {(mat.titleRu || mat.titleEn) && (
+                            <span className="text-[11px] text-slate-400 block mt-0.5">
+                              {[mat.titleRu && `RU: ${mat.titleRu}`, mat.titleEn && `EN: ${mat.titleEn}`].filter(Boolean).join(' | ')}
+                            </span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-xs">
                           <span className="font-semibold text-slate-700 dark:text-slate-200 block">
@@ -1397,12 +1556,23 @@ export default function MenuAdmin() {
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-center">
-                          <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 font-bold font-mono text-xs">
-                            {mat.year}
-                          </span>
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 font-bold font-mono text-xs">
+                              {mat.year}
+                            </span>
+                            {renderStatusBadge(mat.status)}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(mat)}
+                              className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/40 cursor-pointer"
+                              title="Faol/Nofaol holatini o'zgartirish"
+                            >
+                              <Power className="w-4 h-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(mat)}
@@ -1462,30 +1632,28 @@ export default function MenuAdmin() {
             </div>
 
             <form onSubmit={handleSave} className="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
-              {/* Language Tabs for Multilingual Forms */}
-              {activeTab !== 'materials' && (
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl">
-                  {[
-                    { code: 'uz', label: "O'zbek (Asosiy)" },
-                    { code: 'ru', label: 'Русский' },
-                    { code: 'en', label: 'English' }
-                  ].map((l) => (
-                    <button
-                      key={l.code}
-                      type="button"
-                      onClick={() => setFormLang(l.code)}
-                      className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        formLang === l.code
-                          ? 'bg-white dark:bg-slate-800 text-[#0eb99c] shadow-xs'
-                          : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
-                      }`}
-                    >
-                      <Globe className="w-3.5 h-3.5" />
-                      <span>{l.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Language Tabs for all Multilingual Forms */}
+              <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl">
+                {[
+                  { code: 'uz', label: "O'zbek (Asosiy)" },
+                  { code: 'ru', label: 'Русский' },
+                  { code: 'en', label: 'English' }
+                ].map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    onClick={() => setFormLang(l.code)}
+                    className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      formLang === l.code
+                        ? 'bg-white dark:bg-slate-800 text-[#0eb99c] shadow-xs'
+                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                    }`}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>{l.label}</span>
+                  </button>
+                ))}
+              </div>
 
               {/* 1. MENUS FORM */}
               {activeTab === 'menus' && (
@@ -1547,9 +1715,10 @@ export default function MenuAdmin() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Slug</label>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Slug *</label>
                       <input
                         type="text"
+                        required
                         value={menuForm.slug}
                         onChange={(e) => setMenuForm({ ...menuForm, slug: e.target.value })}
                         placeholder="xalqaro-hamkorlik"
@@ -1565,19 +1734,6 @@ export default function MenuAdmin() {
                         className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      To'g'ridan-to'g'ri sahifa havolasi (ixtiyoriy)
-                    </label>
-                    <input
-                      type="text"
-                      value={menuForm.linkPath}
-                      onChange={(e) => setMenuForm({ ...menuForm, linkPath: e.target.value })}
-                      placeholder="Masalan: /green-institute (agar ichki kategoriyalari bo'lmasa)"
-                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
-                    />
                   </div>
                 </>
               )}
@@ -1597,7 +1753,9 @@ export default function MenuAdmin() {
                     >
                       <option value="">Menyuni tanlang</option>
                       {allMenus.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name}</option>
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -1659,9 +1817,10 @@ export default function MenuAdmin() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Slug</label>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Slug *</label>
                       <input
                         type="text"
+                        required
                         value={categoryForm.slug}
                         onChange={(e) => setCategoryForm({ ...categoryForm, slug: e.target.value })}
                         placeholder="ilmiy-innovatsion"
@@ -1677,19 +1836,6 @@ export default function MenuAdmin() {
                         className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      To'g'ridan-to'g'ri havola (ixtiyoriy)
-                    </label>
-                    <input
-                      type="text"
-                      value={categoryForm.linkPath}
-                      onChange={(e) => setCategoryForm({ ...categoryForm, linkPath: e.target.value })}
-                      placeholder="Bo'sh qoldirilsa quyi bo'limlar ochiladi (masalan: /leadership)"
-                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
-                    />
                   </div>
                 </>
               )}
@@ -1709,7 +1855,7 @@ export default function MenuAdmin() {
                     >
                       <option value="">Kategoriyani tanlang</option>
                       {allMenus.map((m) => {
-                        const menuCats = allCategories.filter(c => String(c.menuId) === String(m.id));
+                        const menuCats = allCategories.filter((c) => String(c.menuId) === String(m.id));
                         if (menuCats.length === 0) return null;
                         return (
                           <optgroup key={m.id} label={m.name}>
@@ -1826,26 +1972,43 @@ export default function MenuAdmin() {
                   )}
 
                   {subCategoryForm.contentType === 'LINK' && (
-                    <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Yo'naltirish havolasi (linkPath) *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={subCategoryForm.linkPath}
-                        onChange={(e) => setSubCategoryForm({ ...subCategoryForm, linkPath: e.target.value })}
-                        placeholder="/regulatory-documents yoki https://..."
-                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Yo'naltirish havolasi (linkPath) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={subCategoryForm.linkPath}
+                          onChange={(e) => setSubCategoryForm({ ...subCategoryForm, linkPath: e.target.value })}
+                          placeholder="/leadership yoki https://..."
+                          className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Havola turi
+                        </label>
+                        <select
+                          value={subCategoryForm.linkTargetType}
+                          onChange={(e) => setSubCategoryForm({ ...subCategoryForm, linkTargetType: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
+                        >
+                          <option value="INTERNAL">INTERNAL</option>
+                          <option value="EXTERNAL">EXTERNAL</option>
+                          <option value="DOCUMENT">DOCUMENT</option>
+                        </select>
+                      </div>
                     </div>
                   )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Slug</label>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Slug *</label>
                       <input
                         type="text"
+                        required
                         value={subCategoryForm.slug}
                         onChange={(e) => setSubCategoryForm({ ...subCategoryForm, slug: e.target.value })}
                         placeholder="urdpi-jurnallar"
@@ -1880,10 +2043,10 @@ export default function MenuAdmin() {
                     >
                       <option value="">Quyi bo'limni tanlang</option>
                       {allCategories.map((c) => {
-                        const catSubs = allSubCategories.filter(s => String(s.categoryId) === String(c.id));
+                        const catSubs = allSubCategories.filter((s) => String(s.categoryId) === String(c.id));
                         if (catSubs.length === 0) return null;
                         return (
-                          <optgroup key={c.id} label={`${c.menuName} → ${c.name}`}>
+                          <optgroup key={c.id} label={`${c.menuName ? `${c.menuName} → ` : ''}${c.name}`}>
                             {catSubs.map((s) => (
                               <option key={s.id} value={s.id}>
                                 {s.name} ({s.contentType})
@@ -2034,59 +2197,6 @@ export default function MenuAdmin() {
                       </div>
                     )}
                   </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Fayl / Hujjat biriktirish (PDF, Word, Excel, ZIP...)
-                    </label>
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        setInfoDocFile(file || null);
-                        if (file) {
-                          setInfoFileName(file.name);
-                          setInfoFileLink(URL.createObjectURL(file));
-                        }
-                      }}
-                      className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
-                    />
-                    {(infoDocFile || infoFileLink) && (
-                      <div className="flex items-center justify-between gap-2 mt-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs">
-                        <div className="flex items-center gap-2 truncate">
-                          <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span className="font-semibold text-emerald-900 dark:text-emerald-200 truncate">
-                            {infoDocFile ? infoDocFile.name : (infoFileName || 'Biriktirilgan fayl')}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {infoFileLink && (
-                            <a
-                              href={getFileUrl(infoFileLink)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-blue-600 hover:underline font-bold"
-                            >
-                              Ko'rish
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInfoDocFile(null);
-                              setInfoFileLink(null);
-                              setInfoFileName('');
-                            }}
-                            className="text-red-500 hover:text-red-700 p-1"
-                            title="Faylni o'chirish"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 </>
               )}
 
@@ -2105,7 +2215,7 @@ export default function MenuAdmin() {
                     >
                       <option value="">Yozuv (Info) tanlang</option>
                       {allSubCategories.map((s) => {
-                        const subInfos = allInfos.filter(i => String(i.subCategoryId) === String(s.id));
+                        const subInfos = allInfos.filter((i) => String(i.subCategoryId) === String(s.id));
                         if (subInfos.length === 0) return null;
                         return (
                           <optgroup key={s.id} label={s.name}>
@@ -2120,6 +2230,50 @@ export default function MenuAdmin() {
                     </select>
                   </div>
 
+                  {formLang === 'uz' && (
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Soni / Sarlavhasi (O'zbekcha) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={materialForm.titleUz}
+                        onChange={(e) => setMaterialForm({ ...materialForm, titleUz: e.target.value })}
+                        placeholder="Masalan: 2026-yil 1-son"
+                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
+                      />
+                    </div>
+                  )}
+                  {formLang === 'ru' && (
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Sarlavha (Русский)
+                      </label>
+                      <input
+                        type="text"
+                        value={materialForm.titleRu}
+                        onChange={(e) => setMaterialForm({ ...materialForm, titleRu: e.target.value })}
+                        placeholder="2026 год, выпуск 1"
+                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
+                      />
+                    </div>
+                  )}
+                  {formLang === 'en' && (
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Sarlavha (English)
+                      </label>
+                      <input
+                        type="text"
+                        value={materialForm.titleEn}
+                        onChange={(e) => setMaterialForm({ ...materialForm, titleEn: e.target.value })}
+                        placeholder="2026 Issue 1"
+                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
+                      />
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Nashr yili *</label>
@@ -2133,15 +2287,11 @@ export default function MenuAdmin() {
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Soni / Sarlavhasi *
-                      </label>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Sana</label>
                       <input
-                        type="text"
-                        required
-                        value={materialForm.title}
-                        onChange={(e) => setMaterialForm({ ...materialForm, title: e.target.value })}
-                        placeholder="Masalan: 2026-yil 1-son"
+                        type="date"
+                        value={materialForm.publishedAt}
+                        onChange={(e) => setMaterialForm({ ...materialForm, publishedAt: e.target.value })}
                         className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
                       />
                     </div>
@@ -2153,22 +2303,9 @@ export default function MenuAdmin() {
                     </label>
                     <input
                       type="file"
-                      accept=".pdf,.doc,.docx,.zip,.rar"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar"
                       onChange={(e) => setMaterialDocFile(e.target.files[0] || null)}
                       className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Yoki tashqi fayl havolasi (URL, ixtiyoriy)
-                    </label>
-                    <input
-                      type="text"
-                      value={materialForm.externalFileLink}
-                      onChange={(e) => setMaterialForm({ ...materialForm, externalFileLink: e.target.value })}
-                      placeholder="https://... yoki /files/..."
-                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:border-[#0eb99c]"
                     />
                   </div>
 
@@ -2252,37 +2389,6 @@ export default function MenuAdmin() {
                 className="px-5 py-2 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700 shadow-md transition disabled:opacity-50 cursor-pointer"
               >
                 {loading ? "O'chirilmoqda..." : "Ha, o'chirish"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── RESET DEFAULT MODAL ── */}
-      {resetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 max-w-sm w-full text-center shadow-2xl">
-            <RotateCcw className="w-12 h-12 text-amber-500 mx-auto mb-3" />
-            <h4 className="text-base font-bold text-slate-800 dark:text-white mb-2">
-              Standart menyularni tiklash
-            </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-              Sayt menyulari, kategoriyalari va sahifalari boshlang'ich standart holatga qaytarilsinmi?
-            </p>
-            <div className="flex gap-2 justify-center">
-              <button
-                type="button"
-                onClick={() => setResetModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs cursor-pointer"
-              >
-                Bekor qilish
-              </button>
-              <button
-                type="button"
-                onClick={handleResetDefault}
-                className="px-5 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 shadow-md transition cursor-pointer"
-              >
-                Ha, tiklash
               </button>
             </div>
           </div>

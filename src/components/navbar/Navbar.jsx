@@ -1,21 +1,18 @@
-import { MapPin, ChevronDown, ChevronRight, Languages, Menu, X, Search } from 'lucide-react'
+import { MapPin, ChevronDown, ChevronRight, Menu, X, Search } from 'lucide-react'
 import { BsTelegram } from 'react-icons/bs'
 import { FaInstagram, FaFacebookF } from 'react-icons/fa'
 import { TfiYoutube } from 'react-icons/tfi'
 import { IoAccessibilityOutline } from 'react-icons/io5'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import logoImg from '../../assets/images/logo.png'
 import bgImg from '../../assets/images/background.jpg'
 import uzFlag from '../../assets/images/uz.png'
 import ruFlag from '../../assets/images/ru.png'
 import enFlag from '../../assets/images/en.png'
 import AccessibilityDrawer from './AccessibilityDrawer'
-import { getStoredMenuHierarchy, onMenuHierarchyChange, getLocalizedField } from '../../api'
-
-const address =
-  "Manzil: Özbekiston, 220100, Urganç şahri, Gurlan köçasi, 1-A uy"
+import { menuLandingAPI, onMenuHierarchyChange, getLocalizedField } from '../../api'
 
 const hoverColors = {
   Telegram: 'hover:bg-sky-500',
@@ -24,70 +21,28 @@ const hoverColors = {
   YouTube: 'hover:bg-red-600',
 }
 
-const navLinks = [
-  {
-    labelKey: 'navbar.links.institut',
-    href: '#',
-    dropdown: [
-      { labelKey: 'navbar.links.history', href: '/infographic' },
-      { labelKey: 'navbar.links.charter', href: '#' },
-      { labelKey: 'navbar.links.leadership', href: '/leadership' },
-      { labelKey: 'navbar.links.faculties', href: '/faculties' },
-      { labelKey: 'navbar.links.departments', href: '/departments' },
-      { labelKey: 'navbar.links.centers', href: '/centers' },
-      { labelKey: 'navbar.links.docs', href: '/regulatory-documents' },
-    ],
-  },
-  {
-    labelKey: 'navbar.links.activity',
-    href: '#',
-    dropdown: [
-      { labelKey: 'navbar.links.council', href: '#' },
-      { labelKey: 'navbar.links.finance', href: '#' },
-      { labelKey: 'navbar.links.spirituality', href: '#' },
-      { labelKey: 'navbar.links.recruitment', href: '#' },
-      { labelKey: 'navbar.links.scientific_activity', href: '#' },
-    ],
-  },
-  {
-    labelKey: 'navbar.links.students',
-    href: '#',
-    dropdown: [
-      { labelKey: 'navbar.links.student_life', href: '#' },
-      { labelKey: 'navbar.links.scholarships', href: '#' },
-      { labelKey: 'navbar.links.dormitory', href: '/dormitory' },
-      { labelKey: 'navbar.links.library', href: '#' },
-    ],
-  },
-  {
-    labelKey: 'navbar.links.admission',
-    href: '#',
-    dropdown: [
-      { labelKey: 'navbar.links.bachelor', href: '/bachelor' },
-      { labelKey: 'navbar.links.master', href: '/master' },
-      { labelKey: 'navbar.links.transfer', href: '#' },
-      { labelKey: 'navbar.links.second_specialty', href: '#' },
-      { labelKey: 'navbar.links.technicum_graduates', href: '#' },
-    ],
-  },
-  { labelKey: 'navbar.links.green_uni', href: '/green-institute', dropdown: null },
-  {
-    labelKey: 'navbar.links.foreign',
-    href: '#',
-    dropdown: [
-      { labelKey: 'navbar.links.for_foreign', href: '#' },
-      { labelKey: 'navbar.links.lang_courses', href: '#' },
-      { labelKey: 'navbar.links.visa', href: '#' },
-    ],
-  },
-  {
-    labelKey: 'navbar.links.anticorruption',
-    href: '/anti-corruption',
-    dropdown: null
-  },
-  { labelKey: 'navbar.links.stats', href: '#', dropdown: null },
-]
+const isExternalHref = (href) => /^https?:\/\//i.test(String(href || '').trim())
 
+function NavAnchor({ href, className, onClick, children }) {
+  if (isExternalHref(href)) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        onClick={onClick}
+      >
+        {children}
+      </a>
+    )
+  }
+  return (
+    <Link to={href || '/'} className={className} onClick={onClick}>
+      {children}
+    </Link>
+  )
+}
 
 function SocialLink({ href, label, children }) {
   const hoverColor = hoverColors[label] || 'hover:bg-white/20'
@@ -118,24 +73,50 @@ function Navbar() {
   const [langOpen, setLangOpen] = useState(false)
   const searchRef = useRef(null)
 
-  const [dynamicMenus, setDynamicMenus] = useState(() => getStoredMenuHierarchy())
+  const [dynamicMenus, setDynamicMenus] = useState([])
+  const [menusLoading, setMenusLoading] = useState(true)
+
+  const currentLang = (i18n.language || 'uz').split('-')[0].toLowerCase()
 
   useEffect(() => {
-    // Real-time synchronization when menus are modified in MenuAdmin
-    const unsubscribe = onMenuHierarchyChange((updated) => {
-      if (Array.isArray(updated) && updated.length > 0) {
-        setDynamicMenus(updated)
-      }
-    })
-    return () => unsubscribe()
-  }, [])
+    let isMounted = true
 
-  const activeNavLinks = useMemo(() => {
-    if (!dynamicMenus || dynamicMenus.length === 0) {
-      return navLinks
+    const loadMenus = async (forceRefresh = false) => {
+      try {
+        const tree = await menuLandingAPI.getMenuHierarchy(currentLang, { forceRefresh })
+        if (isMounted) {
+          setDynamicMenus(Array.isArray(tree) ? tree : [])
+        }
+      } catch (err) {
+        console.warn('Navbar menu API fetch error:', err?.message || err)
+        if (isMounted) {
+          setDynamicMenus([])
+        }
+      } finally {
+        if (isMounted) {
+          setMenusLoading(false)
+        }
+      }
     }
 
-    const lang = (i18n.language || 'uz').split('-')[0].toLowerCase()
+    loadMenus(false)
+
+    // Re-fetch from API when menus are modified in Dashboard -> MenuAdmin
+    const unsubscribe = onMenuHierarchyChange(() => {
+      loadMenus(true)
+    })
+
+    return () => {
+      isMounted = false
+      unsubscribe()
+    }
+  }, [currentLang])
+
+  const activeNavLinks = useMemo(() => {
+    if (!Array.isArray(dynamicMenus) || dynamicMenus.length === 0) {
+      return []
+    }
+
     const sortedMenus = [...dynamicMenus].sort(
       (a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0)
     )
@@ -156,38 +137,38 @@ function Navbar() {
             const submenu = sortedSubs.length > 0
               ? sortedSubs.map((sub) => ({
                   id: sub.id,
-                  title: getLocalizedField(sub, 'name', lang) || sub.name,
+                  title: sub.name || getLocalizedField(sub, 'name', currentLang),
                   href: sub.contentType === 'LINK' && sub.linkPath && sub.linkPath !== '#'
-                    ? sub.linkPath
+                    ? sub.linkPath.trim()
                     : `/subcategories/${sub.id}`
                 }))
               : null
 
-            const catDirectLink = cat.linkPath && cat.linkPath !== '#' ? cat.linkPath : null
+            const catDirectLink = cat.linkPath && cat.linkPath !== '#' ? cat.linkPath.trim() : null
             const defaultCatHref = submenu && submenu.length === 1
               ? submenu[0].href
               : `/category/${cat.id}`
 
             return {
               id: cat.id,
-              title: getLocalizedField(cat, 'name', lang) || cat.name,
+              title: cat.name || getLocalizedField(cat, 'name', currentLang),
               href: catDirectLink || defaultCatHref,
               submenu
             }
           })
         : null
 
-      const menuDirectLink = menu.linkPath && menu.linkPath !== '#' ? menu.linkPath : null
+      const menuDirectLink = menu.linkPath && menu.linkPath !== '#' ? menu.linkPath.trim() : null
 
       return {
         id: menu.id,
-        title: getLocalizedField(menu, 'name', lang) || menu.name,
+        title: menu.name || getLocalizedField(menu, 'name', currentLang),
         slug: menu.slug,
-        href: menuDirectLink || (dropdown ? `/menu/${menu.id}` : `/menu/${menu.id}`),
+        href: menuDirectLink || `/menu/${menu.id}`,
         dropdown
       }
     })
-  }, [dynamicMenus, i18n.language])
+  }, [dynamicMenus, currentLang])
 
   useEffect(() => {
     if (searchOpen && searchRef.current) searchRef.current.focus()
@@ -230,8 +211,6 @@ function Navbar() {
       window.location.href = '/'
     }
   }
-
-  const currentLang = i18n.language || 'uz'
 
   return (
     <>
@@ -396,66 +375,74 @@ function Navbar() {
                 <Menu className="h-5 w-5" />
               </button>
 
-              {/* Desktop nav links */}
+              {/* Desktop nav links (100% from API) */}
               <ul className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex xl:gap-1.5">
-                {activeNavLinks.map((link, lIdx) => (
-                  <li key={link.labelKey || link.title || lIdx} className="group relative">
-                    {link.dropdown ? (
-                      <>
-                        <button
-                          type="button"
-                          className={`flex items-center gap-1 rounded-lg px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide transition xl:px-3 xl:text-[13px] ${isGreenTheme ? 'text-emerald-100 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white hover:bg-white/10'}`}
-                        >
-                          <span className="whitespace-nowrap">{link.title || (link.labelKey ? t(link.labelKey) : '')}</span>
-                          <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80 transition-transform group-hover:rotate-180" />
-                        </button>
-                        <ul className={`invisible absolute left-0 top-[calc(100%+6px)] z-50 min-w-[200px] rounded-xl border border-white/20 py-1 opacity-0 shadow-xl backdrop-blur-xl transition-all duration-300 group-hover:visible group-hover:opacity-100 ${isGreenTheme ? 'bg-[#011a14]/95' : 'bg-[#0c1f4a]/90'}`}>
-                          {link.dropdown.map((item, iIdx) => (
-                            <li key={item.labelKey || item.title || iIdx} className={item.submenu ? "relative group/submenu" : ""}>
-                              {item.submenu ? (
-                                <>
-                                  <a
-                                    href={item.href}
-                                    className={`flex items-center justify-between px-4 py-2.5 text-left text-[13px] normal-case cursor-pointer transition ${isGreenTheme ? 'text-emerald-100/90 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
-                                  >
-                                    <span>{item.title || (item.labelKey ? t(item.labelKey) : '')}</span>
-                                    <ChevronRight className="h-3.5 w-3.5 opacity-80" />
-                                  </a>
-                                  <ul className={`invisible absolute left-full top-0 z-50 min-w-[220px] rounded-xl border border-white/20 py-1 opacity-0 shadow-xl backdrop-blur-xl transition-all duration-300 group-hover/submenu:visible group-hover/submenu:opacity-100 ${isGreenTheme ? 'bg-[#011a14]/95' : 'bg-[#0c1f4a]/90'}`}>
-                                    {item.submenu.map((subItem, sIdx) => (
-                                      <li key={subItem.labelKey || subItem.title || sIdx}>
-                                        <a
-                                          href={subItem.href}
-                                          className={`block px-4 py-2.5 text-left text-[13px] normal-case transition ${isGreenTheme ? 'text-emerald-100/90 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
-                                        >
-                                          {subItem.title || (subItem.labelKey ? t(subItem.labelKey) : '')}
-                                        </a>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </>
-                              ) : (
-                                <a
-                                  href={item.href}
-                                  className={`block px-4 py-2.5 text-left text-[13px] normal-case transition ${isGreenTheme ? 'text-emerald-100/90 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
-                                >
-                                  {item.title || (item.labelKey ? t(item.labelKey) : '')}
-                                </a>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : (
-                      <a
-                        href={link.href}
-                        className={`block rounded-lg px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide transition whitespace-nowrap xl:px-3 xl:text-[13px] ${isGreenTheme ? 'text-emerald-100 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white hover:bg-white/10'}`}
-                      >
-                        {link.title || (link.labelKey ? t(link.labelKey) : '')}
-                      </a>
-                    )}
+                {menusLoading && activeNavLinks.length === 0 ? (
+                  <li className="flex items-center gap-2 py-2">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span key={n} className="h-4 w-20 rounded bg-white/15 animate-pulse" />
+                    ))}
                   </li>
-                ))}
+                ) : (
+                  activeNavLinks.map((link, lIdx) => (
+                    <li key={link.id || link.title || lIdx} className="group relative">
+                      {link.dropdown ? (
+                        <>
+                          <button
+                            type="button"
+                            className={`flex items-center gap-1 rounded-lg px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide transition xl:px-3 xl:text-[13px] ${isGreenTheme ? 'text-emerald-100 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white hover:bg-white/10'}`}
+                          >
+                            <span className="whitespace-nowrap">{link.title}</span>
+                            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80 transition-transform group-hover:rotate-180" />
+                          </button>
+                          <ul className={`invisible absolute left-0 top-[calc(100%+6px)] z-50 min-w-[200px] rounded-xl border border-white/20 py-1 opacity-0 shadow-xl backdrop-blur-xl transition-all duration-300 group-hover:visible group-hover:opacity-100 ${isGreenTheme ? 'bg-[#011a14]/95' : 'bg-[#0c1f4a]/90'}`}>
+                            {link.dropdown.map((item, iIdx) => (
+                              <li key={item.id || item.title || iIdx} className={item.submenu ? 'relative group/submenu' : ''}>
+                                {item.submenu ? (
+                                  <>
+                                    <NavAnchor
+                                      href={item.href}
+                                      className={`flex items-center justify-between px-4 py-2.5 text-left text-[13px] normal-case cursor-pointer transition ${isGreenTheme ? 'text-emerald-100/90 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
+                                    >
+                                      <span>{item.title}</span>
+                                      <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                                    </NavAnchor>
+                                    <ul className={`invisible absolute left-full top-0 z-50 min-w-[220px] rounded-xl border border-white/20 py-1 opacity-0 shadow-xl backdrop-blur-xl transition-all duration-300 group-hover/submenu:visible group-hover/submenu:opacity-100 ${isGreenTheme ? 'bg-[#011a14]/95' : 'bg-[#0c1f4a]/90'}`}>
+                                      {item.submenu.map((subItem, sIdx) => (
+                                        <li key={subItem.id || subItem.title || sIdx}>
+                                          <NavAnchor
+                                            href={subItem.href}
+                                            className={`block px-4 py-2.5 text-left text-[13px] normal-case transition ${isGreenTheme ? 'text-emerald-100/90 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
+                                          >
+                                            {subItem.title}
+                                          </NavAnchor>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </>
+                                ) : (
+                                  <NavAnchor
+                                    href={item.href}
+                                    className={`block px-4 py-2.5 text-left text-[13px] normal-case transition ${isGreenTheme ? 'text-emerald-100/90 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
+                                  >
+                                    {item.title}
+                                  </NavAnchor>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <NavAnchor
+                          href={link.href}
+                          className={`block rounded-lg px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide transition whitespace-nowrap xl:px-3 xl:text-[13px] ${isGreenTheme ? 'text-emerald-100 hover:bg-emerald-900/40 hover:text-emerald-300' : 'text-white hover:bg-white/10'}`}
+                        >
+                          {link.title}
+                        </NavAnchor>
+                      )}
+                    </li>
+                  ))
+                )}
               </ul>
 
               {/* Search */}
@@ -517,7 +504,7 @@ function Navbar() {
             </li>
 
             {activeNavLinks.map((link, idx) => (
-              <li key={link.labelKey || link.title || idx}>
+              <li key={link.id || link.title || idx}>
                 {link.dropdown ? (
                   <>
                     <button
@@ -525,7 +512,7 @@ function Navbar() {
                       className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-base font-semibold transition hover:bg-white/10"
                       onClick={() => setMobileOpenIdx(mobileOpenIdx === idx ? null : idx)}
                     >
-                      <span>{link.title || (link.labelKey ? t(link.labelKey) : '')}</span>
+                      <span>{link.title}</span>
                       <ChevronDown
                         className={`h-4 w-4 transition-transform duration-200 ${mobileOpenIdx === idx ? 'rotate-180' : ''
                           }`}
@@ -533,63 +520,64 @@ function Navbar() {
                     </button>
                     {mobileOpenIdx === idx && (
                       <ul className="my-1 ml-4 border-l border-white/15 pl-3 flex flex-col gap-1">
-                        {link.dropdown.map((item, iIdx) => (
-                          <li key={item.labelKey || item.title || iIdx}>
-                            {item.submenu ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-white/90 transition hover:bg-white/10 hover:text-white"
-                                  onClick={() =>
-                                    setMobileSubOpenKey(
-                                      mobileSubOpenKey === (item.labelKey || item.title || iIdx) ? null : (item.labelKey || item.title || iIdx)
-                                    )
-                                  }
+                        {link.dropdown.map((item, iIdx) => {
+                          const subKey = `${link.id || idx}-${item.id || iIdx}`
+                          return (
+                            <li key={subKey}>
+                              {item.submenu ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-white/90 transition hover:bg-white/10 hover:text-white"
+                                    onClick={() =>
+                                      setMobileSubOpenKey(mobileSubOpenKey === subKey ? null : subKey)
+                                    }
+                                  >
+                                    <span>{item.title}</span>
+                                    <ChevronDown
+                                      className={`h-3.5 w-3.5 transition-transform duration-200 ${mobileSubOpenKey === subKey ? 'rotate-180' : ''
+                                        }`}
+                                    />
+                                  </button>
+                                  {mobileSubOpenKey === subKey && (
+                                    <ul className="my-1 ml-3 border-l border-white/10 pl-3 flex flex-col gap-1">
+                                      {item.submenu.map((subItem, sIdx) => (
+                                        <li key={subItem.id || subItem.title || sIdx}>
+                                          <NavAnchor
+                                            href={subItem.href}
+                                            className="block rounded-lg px-3 py-1.5 text-xs text-white/75 transition hover:bg-white/10 hover:text-white"
+                                            onClick={() => setMenuOpen(false)}
+                                          >
+                                            {subItem.title}
+                                          </NavAnchor>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </>
+                              ) : (
+                                <NavAnchor
+                                  href={item.href}
+                                  className="block rounded-lg px-3 py-2 text-sm text-white/90 transition hover:bg-white/10 hover:text-white"
+                                  onClick={() => setMenuOpen(false)}
                                 >
-                                  <span>{item.title || (item.labelKey ? t(item.labelKey) : '')}</span>
-                                  <ChevronDown
-                                    className={`h-3.5 w-3.5 transition-transform duration-200 ${mobileSubOpenKey === (item.labelKey || item.title || iIdx) ? 'rotate-180' : ''
-                                      }`}
-                                  />
-                                </button>
-                                {mobileSubOpenKey === (item.labelKey || item.title || iIdx) && (
-                                  <ul className="my-1 ml-3 border-l border-white/10 pl-3 flex flex-col gap-1">
-                                    {item.submenu.map((subItem, sIdx) => (
-                                      <li key={subItem.labelKey || subItem.title || sIdx}>
-                                        <a
-                                          href={subItem.href}
-                                          className="block rounded-lg px-3 py-1.5 text-xs text-white/75 transition hover:bg-white/10 hover:text-white"
-                                          onClick={() => setMenuOpen(false)}
-                                        >
-                                          {subItem.title || (subItem.labelKey ? t(subItem.labelKey) : '')}
-                                        </a>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </>
-                            ) : (
-                              <a
-                                href={item.href}
-                                className="block rounded-lg px-3 py-2 text-sm text-white/90 transition hover:bg-white/10 hover:text-white"
-                                onClick={() => setMenuOpen(false)}
-                              >
-                                {item.title || (item.labelKey ? t(item.labelKey) : '')}
-                              </a>
-                            )}
-                          </li>
-                        ))}
+                                  {item.title}
+                                </NavAnchor>
+                              )}
+                            </li>
+                          )
+                        })}
                       </ul>
                     )}
                   </>
                 ) : (
-                  <a
+                  <NavAnchor
                     href={link.href}
                     className="block rounded-xl px-4 py-3 text-base font-semibold transition hover:bg-white/10"
                     onClick={() => setMenuOpen(false)}
                   >
-                    {link.title || (link.labelKey ? t(link.labelKey) : '')}
-                  </a>
+                    {link.title}
+                  </NavAnchor>
                 )}
               </li>
             ))}

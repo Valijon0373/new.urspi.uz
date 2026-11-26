@@ -1,18 +1,9 @@
 import { request } from './client';
-import {
-  getStoredMenus,
-  getStoredCategories,
-  getStoredSubCategories,
-  getStoredInfos,
-  getStoredMaterials,
-  getLocalizedField,
-  toUzbekLatin
-} from './menuStorage';
 
 /**
  * Public Landing API for Menu hierarchy:
  * Menu -> Category -> SubCategory -> Info -> Material (year)
- * Synchronized with MenuAdmin and menuStorage with backend fallback.
+ * Completely backed by the REST API (/api/landing/**).
  */
 
 const normalizeLang = (lang = 'uz') => {
@@ -21,30 +12,26 @@ const normalizeLang = (lang = 'uz') => {
   return ['uz', 'ru', 'en'].includes(short) ? short : 'uz';
 };
 
-const localizeMenu = (m, l) => ({
-  ...m,
-  name: getLocalizedField(m, 'name', l) || m.name
-});
+const unwrapData = (res) => (res && typeof res === 'object' && 'data' in res ? res.data : res);
 
-const localizeCategory = (c, l) => ({
-  ...c,
-  name: getLocalizedField(c, 'name', l) || c.name,
-  menuName: l === 'uz' ? toUzbekLatin(c.menuName) : c.menuName
-});
+const unwrapList = (res) => {
+  const data = unwrapData(res);
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.content)) return data.content;
+  return [];
+};
 
-const localizeSubCategory = (s, l) => ({
-  ...s,
-  name: getLocalizedField(s, 'name', l) || s.name,
-  categoryName: l === 'uz' ? toUzbekLatin(s.categoryName) : s.categoryName,
-  menuName: l === 'uz' ? toUzbekLatin(s.menuName) : s.menuName,
-  tableColumns: l === 'uz' && s.tableColumns ? toUzbekLatin(s.tableColumns) : s.tableColumns
-});
+const sortByOrder = (list) =>
+  [...list].sort((a, b) => (Number(a?.sortOrder) || 0) - (Number(b?.sortOrder) || 0));
 
-const localizeInfo = (i, l) => ({
-  ...i,
-  title: getLocalizedField(i, 'title', l) || i.title,
-  content: getLocalizedField(i, 'content', l) || i.content || null
-});
+// Lightweight in-memory cache for Navbar hierarchy per language (never stored in localStorage)
+const hierarchyCache = new Map();
+const hierarchyPending = new Map();
+
+export const clearMenuLandingCache = () => {
+  hierarchyCache.clear();
+  hierarchyPending.clear();
+};
 
 export const menuLandingAPI = {
   /**
@@ -52,26 +39,16 @@ export const menuLandingAPI = {
    */
   getMenus: async (lang = 'uz') => {
     const l = normalizeLang(lang);
-    const stored = getStoredMenus();
-    if (stored.length > 0) {
-      return stored.map(m => localizeMenu(m, l));
-    }
-    try {
-      const res = await request(`/api/landing/menus?lang=${l}`);
-      const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-      if (list.length > 0) return list;
-    } catch (e) {
-      // ignore
-    }
-    return [];
+    const res = await request(`/api/landing/menus?lang=${l}`);
+    return sortByOrder(unwrapList(res));
   },
 
+  /**
+   * Find single menu from /api/landing/menus
+   */
   getMenuById: async (menuId, lang = 'uz') => {
-    const l = normalizeLang(lang);
-    const stored = getStoredMenus();
-    const found = stored.find(m => String(m.id) === String(menuId));
-    if (found) return localizeMenu(found, l);
-    return null;
+    const menus = await menuLandingAPI.getMenus(lang);
+    return menus.find((m) => String(m.id) === String(menuId)) || null;
   },
 
   /**
@@ -79,25 +56,25 @@ export const menuLandingAPI = {
    */
   getCategories: async (menuId, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const stored = getStoredCategories(menuId);
-    if (stored.length > 0) {
-      return stored.map(c => localizeCategory(c, l));
-    }
-    try {
-      const res = await request(`/api/landing/menus/${menuId}/categories?lang=${l}`);
-      const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-      if (list.length > 0) return list;
-    } catch (e) {
-      // ignore
-    }
-    return [];
+    const res = await request(`/api/landing/menus/${encodeURIComponent(menuId)}/categories?lang=${l}`);
+    return sortByOrder(unwrapList(res));
   },
 
+  /**
+   * Find single category (with parent menu metadata) across landing menus
+   */
   getCategoryById: async (categoryId, lang = 'uz') => {
-    const l = normalizeLang(lang);
-    const allCats = getStoredCategories();
-    const found = allCats.find(c => String(c.id) === String(categoryId));
-    if (found) return localizeCategory(found, l);
+    const hierarchy = await menuLandingAPI.getMenuHierarchy(lang);
+    for (const menu of hierarchy) {
+      const found = (menu.categories || []).find((c) => String(c.id) === String(categoryId));
+      if (found) {
+        return {
+          ...found,
+          menuId: found.menuId ?? menu.id,
+          menuName: menu.name,
+        };
+      }
+    }
     return null;
   },
 
@@ -106,18 +83,8 @@ export const menuLandingAPI = {
    */
   getSubCategories: async (categoryId, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const stored = getStoredSubCategories(categoryId);
-    if (stored.length > 0) {
-      return stored.map(s => localizeSubCategory(s, l));
-    }
-    try {
-      const res = await request(`/api/landing/categories/${categoryId}/subcategories?lang=${l}`);
-      const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-      if (list.length > 0) return list;
-    } catch (e) {
-      // ignore
-    }
-    return [];
+    const res = await request(`/api/landing/categories/${encodeURIComponent(categoryId)}/subcategories?lang=${l}`);
+    return sortByOrder(unwrapList(res));
   },
 
   /**
@@ -125,17 +92,65 @@ export const menuLandingAPI = {
    */
   getSubCategoryById: async (id, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const all = getStoredSubCategories();
-    const found = all.find(s => String(s.id) === String(id));
-    if (found) return localizeSubCategory(found, l);
+    const res = await request(`/api/landing/subcategories/${encodeURIComponent(id)}?lang=${l}`);
+    return unwrapData(res) || null;
+  },
 
-    try {
-      const res = await request(`/api/landing/subcategories/${id}?lang=${l}`);
-      if (res?.data || res?.id) return res.data || res;
-    } catch (e) {
-      // ignore
+  /**
+   * Full Menu -> Category -> SubCategory tree for Navbar
+   */
+  getMenuHierarchy: async (lang = 'uz', { forceRefresh = false } = {}) => {
+    const l = normalizeLang(lang);
+    if (!forceRefresh && hierarchyCache.has(l)) {
+      return hierarchyCache.get(l);
     }
-    return null;
+    if (!forceRefresh && hierarchyPending.has(l)) {
+      return hierarchyPending.get(l);
+    }
+
+    const fetchPromise = (async () => {
+      const menus = await menuLandingAPI.getMenus(l);
+      const tree = await Promise.all(
+        menus.map(async (menu) => {
+          let categories = [];
+          try {
+            categories = await menuLandingAPI.getCategories(menu.id, l);
+          } catch (e) {
+            categories = [];
+          }
+
+          const categoriesWithSubs = await Promise.all(
+            categories.map(async (cat) => {
+              let subCategories = [];
+              try {
+                subCategories = await menuLandingAPI.getSubCategories(cat.id, l);
+              } catch (e) {
+                subCategories = [];
+              }
+              return {
+                ...cat,
+                menuId: cat.menuId ?? menu.id,
+                menuName: menu.name,
+                subCategories,
+              };
+            })
+          );
+
+          return {
+            ...menu,
+            categories: categoriesWithSubs,
+          };
+        })
+      );
+
+      hierarchyCache.set(l, tree);
+      return tree;
+    })().finally(() => {
+      hierarchyPending.delete(l);
+    });
+
+    hierarchyPending.set(l, fetchPromise);
+    return fetchPromise;
   },
 
   /**
@@ -143,56 +158,23 @@ export const menuLandingAPI = {
    */
   getSubCategoryInfos: async (subCategoryId, { page = 0, size = 20, lang = 'uz' } = {}) => {
     const l = normalizeLang(lang);
-    const subRaw = getStoredSubCategories().find(s => String(s.id) === String(subCategoryId));
-    if (subRaw) {
-      const sub = localizeSubCategory(subRaw, l);
-      const allInfos = getStoredInfos(subCategoryId).map(i => localizeInfo(i, l));
-      const start = page * size;
-      const pagedInfos = allInfos.slice(start, start + size);
-      return {
-        subCategory: sub,
-        contentType: sub.contentType || 'TABLE',
-        linkPath: sub.linkPath || null,
-        linkTargetType: sub.linkTargetType || null,
-        tableColumns: sub.tableColumns || '["№", "Sahifa nomi", "Ko\'rish"]',
-        infos: pagedInfos,
-        totalElements: allInfos.length,
-        totalPages: Math.max(1, Math.ceil(allInfos.length / size)),
-        number: page,
-        size
-      };
-    }
-
-    try {
-      const res = await request(`/api/landing/subcategories/${subCategoryId}/infos?lang=${l}&page=${page}&size=${size}`);
-      const data = res?.data || res || {};
-      const infos = Array.isArray(data.infos) ? data.infos : (Array.isArray(data) ? data : []);
-      return {
-        subCategory: data.subCategory || null,
-        contentType: data.contentType || (data.subCategory && data.subCategory.contentType) || 'TABLE',
-        linkPath: data.linkPath || (data.subCategory && data.subCategory.linkPath) || null,
-        linkTargetType: data.linkTargetType || (data.subCategory && data.subCategory.linkTargetType) || null,
-        tableColumns: data.subCategory?.tableColumns || data.tableColumns || '["№", "Sahifa nomi", "Ko\'rish"]',
-        infos,
-        totalElements: data.totalElements ?? infos.length,
-        totalPages: data.totalPages ?? 1,
-        number: data.number ?? page,
-        size: data.size ?? size
-      };
-    } catch (e) {
-      return {
-        subCategory: null,
-        contentType: 'TABLE',
-        linkPath: null,
-        linkTargetType: null,
-        tableColumns: '["№", "Sahifa nomi", "Ko\'rish"]',
-        infos: [],
-        totalElements: 0,
-        totalPages: 1,
-        number: page,
-        size
-      };
-    }
+    const res = await request(
+      `/api/landing/subcategories/${encodeURIComponent(subCategoryId)}/infos?lang=${l}&page=${page}&size=${size}`
+    );
+    const data = unwrapData(res) || {};
+    const infos = Array.isArray(data.infos) ? data.infos : (Array.isArray(data) ? data : []);
+    return {
+      subCategory: data.subCategory || null,
+      contentType: data.contentType || data.subCategory?.contentType || 'TABLE',
+      linkPath: data.linkPath || data.subCategory?.linkPath || null,
+      linkTargetType: data.linkTargetType || data.subCategory?.linkTargetType || null,
+      tableColumns: data.subCategory?.tableColumns || data.tableColumns || '["№", "Sahifa nomi", "Ko\'rish"]',
+      infos,
+      totalElements: data.totalElements ?? infos.length,
+      totalPages: data.totalPages ?? 1,
+      number: data.number ?? page,
+      size: data.size ?? size,
+    };
   },
 
   /**
@@ -200,55 +182,22 @@ export const menuLandingAPI = {
    */
   getInfoDetail: async (id, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const allInfos = getStoredInfos();
-    const found = allInfos.find(i => String(i.id) === String(id));
-    if (found) {
-      const loc = localizeInfo(found, l);
-      const mats = getStoredMaterials(found.id);
-      const computedYears = Array.from(
-        new Set([
-          ...(Array.isArray(found.years) ? found.years : []),
-          ...mats.map(m => Number(m.year)).filter(Boolean)
-        ])
-      ).sort((a, b) => b - a);
-
-      return {
-        id: found.id,
-        subCategoryId: found.subCategoryId,
-        subCategoryName: found.subCategoryName,
-        categoryId: found.categoryId,
-        categoryName: found.categoryName,
-        menuId: found.menuId,
-        menuName: found.menuName,
-        title: loc.title,
-        content: loc.content,
-        photoLink: found.photoLink || null,
-        fileLink: found.fileLink || null,
-        fileName: found.fileName || null,
-        createdAt: found.createdAt || found.publishedAt || null,
-        years: computedYears
-      };
-    }
-
-    try {
-      const res = await request(`/api/landing/infos/${id}?lang=${l}`);
-      const data = res?.data || res;
-      if (data && (data.id || data.title)) {
-        return {
-          id: data.id,
-          subCategoryId: data.subCategoryId,
-          title: data.title || '',
-          content: data.content || null,
-          photoLink: data.photoLink || null,
-          fileLink: data.fileLink || data.file || null,
-          fileName: data.fileName || null,
-          years: Array.isArray(data.years) ? data.years : []
-        };
-      }
-    } catch (e) {
-      // ignore
-    }
-    return null;
+    const res = await request(`/api/landing/infos/${encodeURIComponent(id)}?lang=${l}`);
+    const data = unwrapData(res);
+    if (!data) return null;
+    return {
+      id: data.id,
+      subCategoryId: data.subCategoryId,
+      title: data.title || '',
+      content: data.content || null,
+      photoLink: data.photoLink || null,
+      fileLink: data.fileLink || data.file || null,
+      fileName: data.fileName || null,
+      publishedAt: data.publishedAt || null,
+      createdAt: data.createdAt || null,
+      sortOrder: data.sortOrder ?? 0,
+      years: Array.isArray(data.years) ? data.years : [],
+    };
   },
 
   /**
@@ -256,48 +205,21 @@ export const menuLandingAPI = {
    */
   getInfoMaterials: async (infoId, { year, page = 0, size = 20, lang = 'uz' } = {}) => {
     const l = normalizeLang(lang);
-    const storedMats = getStoredMaterials(infoId, year);
-    if (storedMats.length > 0 || getStoredInfos().some(i => String(i.id) === String(infoId))) {
-      const start = page * size;
-      const paged = storedMats.slice(start, start + size);
-      return {
-        content: paged,
-        page,
-        size,
-        totalElements: storedMats.length,
-        totalPages: Math.max(1, Math.ceil(storedMats.length / size)),
-        first: page === 0,
-        last: start + size >= storedMats.length
-      };
+    let url = `/api/landing/infos/${encodeURIComponent(infoId)}/materials?lang=${l}&page=${page}&size=${size}`;
+    if (year !== undefined && year !== null && String(year).trim() !== '') {
+      url += `&year=${encodeURIComponent(year)}`;
     }
-
-    try {
-      let url = `/api/landing/infos/${infoId}/materials?lang=${l}&page=${page}&size=${size}`;
-      if (year !== undefined && year !== null && year !== '') {
-        url += `&year=${encodeURIComponent(year)}`;
-      }
-      const res = await request(url);
-      const data = res?.data || res || {};
-      const content = Array.isArray(data.content) ? data.content : (Array.isArray(data) ? data : []);
-      return {
-        content,
-        page: data.page ?? data.number ?? page,
-        size: data.size ?? size,
-        totalElements: data.totalElements ?? content.length,
-        totalPages: data.totalPages ?? 1,
-        first: data.first ?? (page === 0),
-        last: data.last ?? true
-      };
-    } catch (e) {
-      return {
-        content: [],
-        page,
-        size,
-        totalElements: 0,
-        totalPages: 1,
-        first: true,
-        last: true
-      };
-    }
-  }
+    const res = await request(url);
+    const data = unwrapData(res) || {};
+    const content = Array.isArray(data.content) ? data.content : (Array.isArray(data) ? data : []);
+    return {
+      content,
+      page: data.page ?? data.number ?? page,
+      size: data.size ?? size,
+      totalElements: data.totalElements ?? content.length,
+      totalPages: data.totalPages ?? 1,
+      first: data.first ?? (page === 0),
+      last: data.last ?? true,
+    };
+  },
 };

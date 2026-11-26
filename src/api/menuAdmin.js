@@ -12,6 +12,7 @@ export const menuAdminAPI = {
   getMenuById: (id) => request(`/api/menus/${id}`),
   createMenu: (data) => request('/api/menus', { method: 'POST', body: data }),
   updateMenu: (id, data) => request(`/api/menus/${id}`, { method: 'PUT', body: data }),
+  toggleMenuStatus: (id) => request(`/api/menus/change/status/${id}`, { method: 'PUT' }),
   deleteMenu: (id) => request(`/api/menus/${id}`, { method: 'DELETE' }),
 
   // ── Menu Categories ──
@@ -22,6 +23,7 @@ export const menuAdminAPI = {
   getCategoryById: (id) => request(`/api/menu-categories/${id}`),
   createCategory: (data) => request('/api/menu-categories', { method: 'POST', body: data }),
   updateCategory: (id, data) => request(`/api/menu-categories/${id}`, { method: 'PUT', body: data }),
+  toggleCategoryStatus: (id) => request(`/api/menu-categories/change/status/${id}`, { method: 'PUT' }),
   deleteCategory: (id) => request(`/api/menu-categories/${id}`, { method: 'DELETE' }),
 
   // ── Menu SubCategories ──
@@ -32,19 +34,21 @@ export const menuAdminAPI = {
   getSubCategoryById: (id) => request(`/api/menu-subcategories/${id}`),
   createSubCategory: (data) => request('/api/menu-subcategories', { method: 'POST', body: data }),
   updateSubCategory: (id, data) => request(`/api/menu-subcategories/${id}`, { method: 'PUT', body: data }),
+  toggleSubCategoryStatus: (id) => request(`/api/menu-subcategories/change/status/${id}`, { method: 'PUT' }),
   deleteSubCategory: (id) => request(`/api/menu-subcategories/${id}`, { method: 'DELETE' }),
 
-  // ── Menu Infos (supports multipart/form-data with photo) ──
+  // ── Menu Infos (multipart/form-data) ──
   getInfos: (subCategoryId) => {
     const hasId = subCategoryId !== undefined && subCategoryId !== null && String(subCategoryId).trim() !== '';
     return request(hasId ? `/api/menu-infos?subCategoryId=${encodeURIComponent(subCategoryId)}` : '/api/menu-infos');
   },
   getInfoById: (id) => request(`/api/menu-infos/${id}`),
-  createInfo: (dataOrFormData) => request('/api/menu-infos', { method: 'POST', body: dataOrFormData }),
-  updateInfo: (id, dataOrFormData) => request(`/api/menu-infos/${id}`, { method: 'PUT', body: dataOrFormData }),
+  createInfo: (formData) => request('/api/menu-infos', { method: 'POST', body: formData }),
+  updateInfo: (id, formData) => request(`/api/menu-infos/${id}`, { method: 'PUT', body: formData }),
+  toggleInfoStatus: (id) => request(`/api/menu-infos/change/status/${id}`, { method: 'PUT' }),
   deleteInfo: (id) => request(`/api/menu-infos/${id}`, { method: 'DELETE' }),
 
-  // ── Menu Materials (supports multipart/form-data with file and cover) ──
+  // ── Menu Materials (multipart/form-data) ──
   getMaterials: (infoId, year) => {
     const params = [];
     if (infoId !== undefined && infoId !== null && String(infoId).trim() !== '') {
@@ -57,8 +61,8 @@ export const menuAdminAPI = {
     return request(`/api/menu-materials${q}`);
   },
   getMaterialById: (id) => request(`/api/menu-materials/${id}`),
-  createMaterial: (dataOrFormData) => request('/api/menu-materials', { method: 'POST', body: dataOrFormData }),
-  updateMaterial: (id, dataOrFormData) => request(`/api/menu-materials/${id}`, { method: 'PUT', body: dataOrFormData }),
+  createMaterial: (formData) => request('/api/menu-materials', { method: 'POST', body: formData }),
+  updateMaterial: (id, formData) => request(`/api/menu-materials/${id}`, { method: 'PUT', body: formData }),
+  toggleMaterialStatus: (id) => request(`/api/menu-materials/change/status/${id}`, { method: 'PUT' }),
   deleteMaterial: (id) => request(`/api/menu-materials/${id}`, { method: 'DELETE' }),
 };
-

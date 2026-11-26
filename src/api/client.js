@@ -60,7 +60,9 @@ export const clearTokens = () => {
             'urspi_current_username',
             'urspi_current_roles',
             'dashboard-active-tab',
-            'dashboard-dark'
+            'dashboard-dark',
+            'urspi_dynamic_menus_hierarchy',
+            'urspi_dynamic_menus_version'
         ].forEach(k => localStorage.removeItem(k));
     } catch (e) {}
 };
@@ -78,7 +80,9 @@ try {
         'urspi_current_username',
         'urspi_current_roles',
         'dashboard-active-tab',
-        'dashboard-dark'
+        'dashboard-dark',
+        'urspi_dynamic_menus_hierarchy',
+        'urspi_dynamic_menus_version'
     ].forEach(k => localStorage.removeItem(k));
 } catch (e) {}
 

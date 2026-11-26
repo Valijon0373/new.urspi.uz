@@ -42,6 +42,13 @@ export default function InfoDetailPage() {
       try {
         const infoRes = await menuLandingAPI.getInfoDetail(id, currentLang);
         if (!isMounted) return;
+        if (!infoRes) {
+          setInfo(null);
+          setYears([]);
+          setSelectedYear(null);
+          setError("Ma'lumot topilmadi");
+          return;
+        }
         setInfo(infoRes);
 
         const fetchedYears = Array.isArray(infoRes.years) ? infoRes.years : [];
@@ -324,11 +331,10 @@ export default function InfoDetailPage() {
                   {/* Barçasi Chip */}
                   <button
                     onClick={() => handleYearChange(null)}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 ${
-                      selectedYear === null
-                        ? 'bg-[#0c1f4a] text-white shadow-md shadow-[#0c1f4a]/20 scale-[1.02]'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 border border-slate-200/60'
-                    }`}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 ${selectedYear === null
+                      ? 'bg-[#0c1f4a] text-white shadow-md shadow-[#0c1f4a]/20 scale-[1.02]'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 border border-slate-200/60'
+                      }`}
                   >
                     <span>Barça yillar</span>
                   </button>
@@ -338,11 +344,10 @@ export default function InfoDetailPage() {
                     <button
                       key={year}
                       onClick={() => handleYearChange(year)}
-                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
-                        selectedYear === year
-                          ? 'bg-[#0c1f4a] text-white shadow-md shadow-[#0c1f4a]/20 scale-[1.02]'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 border border-slate-200/60'
-                      }`}
+                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${selectedYear === year
+                        ? 'bg-[#0c1f4a] text-white shadow-md shadow-[#0c1f4a]/20 scale-[1.02]'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 border border-slate-200/60'
+                        }`}
                     >
                       <Calendar className={`w-3.5 h-3.5 ${selectedYear === year ? 'text-sky-300' : 'text-slate-400'}`} />
                       <span>{year}</span>

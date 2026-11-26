@@ -75,7 +75,7 @@ export default function FacultyDetailPage() {
 
       <div className="py-10 flex flex-col flex-grow">
         <div className="w-full max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8">
-          
+
           {loading ? (
             <div className="flex justify-center py-12">
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>

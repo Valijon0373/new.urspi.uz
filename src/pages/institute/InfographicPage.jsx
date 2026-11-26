@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { 
-  ChevronRight, 
-  Building2, 
-  Building, 
-  Users, 
-  GraduationCap, 
-  BookOpen, 
-  Layers, 
-  UsersRound, 
-  BookCopy, 
-  UserPlus, 
-  Calculator, 
-  Presentation, 
-  BookType, 
-  Pencil, 
-  Landmark, 
-  BookMarked 
+import {
+  ChevronRight,
+  Building2,
+  Building,
+  Users,
+  GraduationCap,
+  BookOpen,
+  Layers,
+  UsersRound,
+  BookCopy,
+  UserPlus,
+  Calculator,
+  Presentation,
+  BookType,
+  Pencil,
+  Landmark,
+  BookMarked
 } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -219,7 +219,7 @@ export default function InfographicPage() {
 
   return (
     <div className="bg-[#f8f9fa] min-h-screen font-sans pb-12">
-      
+
       {/* ==== izoh: HeroSection qismi ==== */}
       <div className="max-w-[1300px] mx-auto px-4 md:px-8 pt-8">
         <div className="w-full bg-white border border-slate-200 rounded-3xl p-8 md:p-12 flex flex-col items-center text-center shadow-sm">
@@ -229,14 +229,14 @@ export default function InfographicPage() {
           <p className="text-sm md:text-base text-slate-700 leading-relaxed mb-8 max-w-3xl font-bold">
             Urganç davlat pedagogika instituti Özbekiston Respublikasi Prezidentining 2022-yil 21-iyundagi "Pedagogik ta'lim sifatini oşiriş va pedagog kadrlar tayyorlovçi oliy ta'lim muassasalari faoliyatini yanada rivojlantiriş çora-tadbirlari töğrisida"gi 289-sonli qaroriga asosan taşkil qilingan.
           </p>
-          
+
 
         </div>
       </div>
-      
+
       <div className="max-w-[1300px] mx-auto px-4 md:px-8 mt-10">
         <div className="flex flex-col lg:flex-row gap-6">
-          
+
           {/* ==== izoh: HistoryTimeline qismi ==== */}
           <div className="w-full lg:w-[320px] shrink-0">
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 w-full h-full">
@@ -259,7 +259,7 @@ export default function InfographicPage() {
               </div>
             </div>
           </div>
-          
+
           {/* ==== izoh: StatsGrid qismi ==== */}
           <div className="flex-1 flex flex-col gap-6">
             <div className="flex flex-col gap-6">
@@ -336,9 +336,8 @@ export default function InfographicPage() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-6 py-4 text-sm font-bold whitespace-nowrap transition-colors relative ${
-                      activeTab === tab.id ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                    }`}
+                    className={`px-6 py-4 text-sm font-bold whitespace-nowrap transition-colors relative ${activeTab === tab.id ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                      }`}
                   >
                     {tab.label}
                     {activeTab === tab.id && (
