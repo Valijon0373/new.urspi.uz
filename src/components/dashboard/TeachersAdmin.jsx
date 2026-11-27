@@ -260,7 +260,10 @@ export default function TeachersAdmin() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [editMode, setEditMode] = useState(false);
-  const [notification, setNotification] = useState({ show: false, message: '' });
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [viewLoading, setViewLoading] = useState(false);
+  const [notification, setNotification] = useState({ show: false, message: '', type: 'success' });
 
   const [imagePreview, setImagePreview] = useState(null);
   const [faculties, setFaculties] = useState([]);
@@ -282,6 +285,7 @@ export default function TeachersAdmin() {
   const [facultyId, setFacultyId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [positionId, setPositionId] = useState('');
+  const [customPositionTitle, setCustomPositionTitle] = useState({ uz: '', ru: '', en: '' });
   const [academicDegreeId, setAcademicDegreeId] = useState('');
   const [sortOrder, setSortOrder] = useState(0);
   const [photoFile, setPhotoFile] = useState(null);
@@ -408,7 +412,7 @@ export default function TeachersAdmin() {
 
     facultyStaffData.forEach(item => {
       if (item && item.id != null) {
-        combinedMap.set(`staff_${item.id}`, { ...item, isFacultyStaff: true, isDean: true });
+        combinedMap.set(`staff_${item.id}`, { ...item, isFacultyStaff: true });
       }
     });
 
@@ -428,13 +432,16 @@ export default function TeachersAdmin() {
         ? nestedPos
         : (currentPositions.find(p => String(p.id) === String(posId)) || nestedPos);
       const person = { ...teacher, position: posObj || teacher.position };
-      const isDean = !!(teacher.isDean || teacher.isFacultyStaff || (posObj && (posObj.nameUz || posObj.name || '').toLowerCase().includes('dekan')));
+      const posText = (teacher.positionTitleUz || teacher.positionTitle || posObj?.nameUz || posObj?.name || '').toLowerCase();
+      const isDeputy = /o[''`ʼ‘’]?rinbosar|zamestit|заместител|deputy|vice/i.test(posText);
+      const isDean = !isDeputy && !!(teacher.isDean || teacher.isFacultyStaff || posText.includes('dekan'));
       const rawImg = teacher.photo || teacher.image || teacher.photoLink || (typeof teacher.photo === 'object' ? teacher.photo?.link || teacher.photo?.url || teacher.photo?.path : '');
+      const staffPosLabel = teacher.isFacultyStaff ? localizedField(teacher, 'positionTitle', activeLang, '') : '';
       return {
         id: teacher.id,
         faculty: teacher.facultyName || facObj?.nameUz || facObj?.name || teacher.faculty?.nameUz || teacher.faculty?.name || "Fakultet",
-        department: teacher.departmentName || deptObj?.nameUz || deptObj?.name || teacher.department?.nameUz || teacher.department?.name || (isDean ? "Dekanat" : "Kafedra"),
-        position: resolvePersonPosition(person, activeLang) || (isDean ? "Fakultet dekani" : "O'qituvchi"),
+        department: teacher.departmentName || deptObj?.nameUz || deptObj?.name || teacher.department?.nameUz || teacher.department?.name || (teacher.isFacultyStaff || isDean ? "Dekanat" : "Kafedra"),
+        position: staffPosLabel || resolvePersonPosition(person, activeLang) || (isDean ? "Fakultet dekani" : "O'qituvchi"),
         fullName: localizedField(teacher, 'fullName', activeLang, teacher.fullNameUz || teacher.fullName || (isDean ? "Fakultet dekani" : "O'qituvchi")),
         phone: teacher.phoneNumber || teacher.phone || "+998 90 123 45 67",
         email: teacher.email || "info@urspi.uz",
@@ -545,48 +552,53 @@ export default function TeachersAdmin() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const toggleMenu = (id) => {
-    setActiveMenuId(activeMenuId === id ? null : id);
+  const getRowKey = (item) => `${item?.isFacultyStaff ? 'staff' : 'teacher'}_${item?.id}`;
+
+  const toggleMenu = (rowKey) => {
+    setActiveMenuId(activeMenuId === rowKey ? null : rowKey);
   };
 
-  const showNotification = (msg) => {
-    setNotification({ show: true, message: msg });
+  const showNotification = (msg, type = 'success') => {
+    setNotification({ show: true, message: msg, type });
     setTimeout(() => {
-      setNotification({ show: false, message: '' });
+      setNotification({ show: false, message: '', type: 'success' });
     }, 5000);
   };
 
   const handleSave = async () => {
+    if (saving) return;
     const mainFullName = fullName.uz?.trim() || fullName.ru?.trim() || fullName.en?.trim() || '';
     if (!mainFullName) {
-      showNotification(t.enterFullName);
+      showNotification(t.enterFullName, 'error');
       return;
     }
     if (!email?.trim()) {
-      showNotification(t.enterEmail);
+      showNotification(t.enterEmail, 'error');
       return;
     }
     if (!facultyId) {
-      showNotification(t.selectFaculty);
+      showNotification(t.selectFaculty, 'error');
       return;
     }
     if (!departmentId) {
-      showNotification(t.selectDepartment);
+      showNotification(t.selectDepartment, 'error');
       return;
     }
     if (!positionId) {
-      showNotification(t.selectPosition);
+      showNotification(t.selectPosition, 'error');
       return;
     }
     const phoneDigits = phoneNumber.replace(/\D/g, '');
-    if (phoneDigits.length > 0 && phoneDigits.length < 9) {
-      showNotification(t.enterValidPhone);
+    const hasPhoneInput = phoneDigits.length > 0 && phoneDigits !== '998';
+    if (hasPhoneInput && phoneDigits.length < 9) {
+      showNotification(t.enterValidPhone, 'error');
       return;
     }
     if (positions.length === 0) {
-      showNotification(t.emptyPositions);
+      showNotification(t.emptyPositions, 'error');
       return;
     }
+    setSaving(true);
     try {
       let base64Photo = imagePreview || "";
       if (photoFile) {
@@ -601,9 +613,9 @@ export default function TeachersAdmin() {
       const fullNameUz = fullName.uz?.trim() || mainFullName;
       const fullNameRu = fullName.ru?.trim() || mainFullName;
       const fullNameEn = fullName.en?.trim() || mainFullName;
-      const normalizedPhone = phoneDigits.length >= 9
+      const normalizedPhone = hasPhoneInput
         ? (phoneDigits.startsWith('998') ? `+${phoneDigits}` : `+998${phoneDigits}`)
-        : phoneNumber;
+        : '';
 
       const posNameUz = getPositionName(posObj, 'uz', '');
       const posNameRu = getPositionName(posObj, 'ru', '');
@@ -653,7 +665,7 @@ export default function TeachersAdmin() {
         } catch (e) {}
       } catch (apiErr) {
         console.warn('Backend API save failed:', apiErr.message);
-        showNotification(apiErr.message || "Backendga saqlashda xatolik yuz berdi");
+        showNotification(apiErr.message || "Backendga saqlashda xatolik yuz berdi", 'error');
         return;
       }
 
@@ -669,47 +681,59 @@ export default function TeachersAdmin() {
       fetchTeachers();
     } catch (e) {
       console.error(e);
-      showNotification(e.message || "Xatolik yuz berdi");
+      showNotification(e.message || "Xatolik yuz berdi", 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleSaveDean = async () => {
+    if (saving) return;
     const mainFullName = fullName.uz?.trim() || fullName.ru?.trim() || fullName.en?.trim() || '';
     if (!mainFullName) {
-      showNotification(t.enterFullName);
+      showNotification(t.enterFullName, 'error');
       return;
     }
     if (!email?.trim()) {
-      showNotification(t.enterEmail);
+      showNotification(t.enterEmail, 'error');
       return;
     }
     if (!facultyId) {
-      showNotification(t.selectFaculty);
+      showNotification(t.selectFaculty, 'error');
       return;
     }
-    if (!positionId) {
-      showNotification(t.selectPosition);
+    const isCustomPosition = positionId === '__custom__' && !!customPositionTitle.uz?.trim();
+    if (!positionId && !customPositionTitle.uz?.trim()) {
+      showNotification(t.selectPosition, 'error');
       return;
     }
     const phoneDigits = phoneNumber.replace(/\D/g, '');
-    if (phoneDigits.length > 0 && phoneDigits.length < 9) {
-      showNotification(t.enterValidPhone);
+    const hasPhoneInput = phoneDigits.length > 0 && phoneDigits !== '998';
+    if (hasPhoneInput && phoneDigits.length < 9) {
+      showNotification(t.enterValidPhone, 'error');
       return;
     }
 
+    setSaving(true);
     try {
-      const posObj = positions.find(p => String(p.id) === String(positionId));
+      const posObj = isCustomPosition ? null : positions.find(p => String(p.id) === String(positionId));
 
       const fullNameUz = fullName.uz?.trim() || mainFullName;
       const fullNameRu = fullName.ru?.trim() || mainFullName;
       const fullNameEn = fullName.en?.trim() || mainFullName;
-      const normalizedPhone = phoneDigits.length >= 9
+      const normalizedPhone = hasPhoneInput
         ? (phoneDigits.startsWith('998') ? `+${phoneDigits}` : `+998${phoneDigits}`)
-        : phoneNumber;
+        : '';
 
-      const posNameUz = getPositionName(posObj, 'uz', "Fakultet dekani");
-      const posNameRu = getPositionName(posObj, 'ru', "Декан факультета");
-      const posNameEn = getPositionName(posObj, 'en', "Dean of Faculty");
+      const posNameUz = posObj
+        ? getPositionName(posObj, 'uz', "Fakultet dekani")
+        : (customPositionTitle.uz?.trim() || "Fakultet dekani");
+      const posNameRu = posObj
+        ? getPositionName(posObj, 'ru', "Декан факультета")
+        : (customPositionTitle.ru?.trim() || posNameUz || "Декан факультета");
+      const posNameEn = posObj
+        ? getPositionName(posObj, 'en', "Dean of Faculty")
+        : (customPositionTitle.en?.trim() || posNameUz || "Dean of Faculty");
 
       try {
         const payloadData = {
@@ -735,7 +759,7 @@ export default function TeachersAdmin() {
               ...payloadData,
               facultyId,
               departmentId: departmentId || selectedItem.rawItem?.departmentId || selectedItem.rawItem?.department?.id,
-              positionId,
+              positionId: posObj ? posObj.id : undefined,
               academicDegreeId,
             });
           }
@@ -744,7 +768,7 @@ export default function TeachersAdmin() {
         }
       } catch (apiErr) {
         console.warn('FacultyStaff API save warning:', apiErr.message);
-        showNotification(apiErr.message || "Backendga saqlashda xatolik yuz berdi");
+        showNotification(apiErr.message || "Backendga saqlashda xatolik yuz berdi", 'error');
         return;
       }
 
@@ -756,12 +780,15 @@ export default function TeachersAdmin() {
       fetchTeachers();
     } catch (e) {
       console.error(e);
-      showNotification(e.message || "Xatolik yuz berdi");
+      showNotification(e.message || "Xatolik yuz berdi", 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!selectedItem) return;
+    if (!selectedItem || deleting) return;
+    setDeleting(true);
     try {
       if (selectedItem.isFacultyStaff || selectedItem.rawItem?.isFacultyStaff) {
         await facultyStaffAPI.delete(selectedItem.id);
@@ -770,33 +797,124 @@ export default function TeachersAdmin() {
       }
       showNotification(t.deletedSuccess);
       setDeleteModalOpen(false);
+      setSelectedItem(null);
+      window.dispatchEvent(new Event('urspi_teachers_updated'));
       fetchTeachers();
     } catch (e) {
       console.warn("API delete warning:", e.message);
-      showNotification(e.message || t.deleteError);
+      showNotification(e.message || t.deleteError, 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
   const idOrEmpty = (value) => (value == null || value === '' ? '' : String(value));
 
+  const normalizeTextKey = (val) =>
+    String(val || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[''`ʼ‘’ʻ]/g, "'")
+      .replace(/\s+/g, ' ');
+
   const fillFormFromPerson = (src, displayItem) => {
     const raw = src || {};
     setFullName({
-      uz: raw.fullNameUz || displayItem?.fullName || '',
+      uz: raw.fullNameUz || raw.fullName || displayItem?.fullName || '',
       ru: raw.fullNameRu || '',
       en: raw.fullNameEn || ''
     });
     setPhoneNumber(raw.phoneNumber || raw.phone || displayItem?.phone || '+998 ');
     setEmail(raw.email || displayItem?.email || '');
-    setFacultyId(idOrEmpty(raw.faculty?.id ?? raw.facultyId));
+
+    let resolvedFacultyId = idOrEmpty(raw.faculty?.id ?? raw.facultyId);
+    if (!resolvedFacultyId) {
+      const targetFacName = normalizeTextKey(raw.facultyName || raw.faculty?.nameUz || raw.faculty?.name || displayItem?.faculty);
+      if (targetFacName && targetFacName !== 'fakultet') {
+        const matchedFac = faculties.find(f =>
+          [f.nameUz, f.nameRu, f.nameEn, f.name].some(n => normalizeTextKey(n) === targetFacName)
+        );
+        if (matchedFac) resolvedFacultyId = String(matchedFac.id);
+      }
+    }
+    setFacultyId(resolvedFacultyId);
     setDepartmentId(idOrEmpty(raw.department?.id ?? raw.departmentId));
-    const posId = (raw.position && typeof raw.position === 'object')
+
+    const directPosId = (raw.position && typeof raw.position === 'object')
       ? raw.position.id
       : (raw.positionObj?.id ?? raw.positionId);
-    setPositionId(idOrEmpty(posId));
+
+    const rawPosUz = raw.positionTitleUz || raw.positionTitle || (typeof raw.position === 'string' ? raw.position : '') || displayItem?.position || '';
+    const rawPosRu = raw.positionTitleRu || '';
+    const rawPosEn = raw.positionTitleEn || '';
+    setCustomPositionTitle({ uz: rawPosUz, ru: rawPosRu, en: rawPosEn });
+
+    let resolvedPosId = idOrEmpty(directPosId);
+    if (!resolvedPosId && rawPosUz) {
+      const targetPosKey = normalizeTextKey(rawPosUz);
+      const matchedPos = positions.find(p =>
+        [
+          p.nameUz, p.titleUz, p.name, p.title, p.nameRu, p.nameEn,
+          getPositionName(p, 'uz', ''),
+          getPositionName(p, 'ru', ''),
+          getPositionName(p, 'en', '')
+        ].some(n => normalizeTextKey(n) === targetPosKey)
+      ) || (
+        (targetPosKey === 'fakultet dekani' || targetPosKey === 'dekan')
+          ? positions.find(p => {
+              const k = normalizeTextKey(p.nameUz || p.titleUz || p.name || '');
+              return (k === 'dekan' || k === 'fakultet dekani') && !k.includes("o'rinbosar");
+            })
+          : null
+      );
+      if (matchedPos) {
+        resolvedPosId = String(matchedPos.id);
+      } else {
+        resolvedPosId = '__custom__';
+      }
+    }
+    setPositionId(resolvedPosId);
     setAcademicDegreeId(idOrEmpty(raw.academicDegree?.id ?? raw.academicDegreeId));
     setOfficeHours(raw.officeHours || raw.receptionTime || '10:00-18:00');
-    setSortOrder(raw.sortOrder ?? 0);
+    setSortOrder(raw.sortOrder ?? (raw.isFacultyStaff || displayItem?.isFacultyStaff ? 1 : 0));
+  };
+
+  const openViewModal = async (item) => {
+    const isStaff = !!(item.isFacultyStaff || item.rawItem?.isFacultyStaff);
+    setSelectedItem(item);
+    setActiveMenuId(null);
+    setViewModalOpen(true);
+    setViewLoading(true);
+    try {
+      const res = isStaff
+        ? await facultyStaffAPI.getById(item.id)
+        : await teachersAPI.getById(item.id);
+      const full = res?.data || res;
+      if (full && (full.id != null || full.fullNameUz || full.fullName)) {
+        const merged = { ...item.rawItem, ...full, isFacultyStaff: isStaff, isDean: isStaff || item.isDean };
+        const facObj = faculties.find(f => String(f.id) === String(merged.facultyId || merged.faculty?.id));
+        const deptObj = departments.find(d => String(d.id) === String(merged.departmentId || merged.department?.id));
+        const rawImg = merged.photoLink || merged.photo || merged.image || '';
+        setSelectedItem(prev => prev && String(prev.id) === String(item.id) && Boolean(prev.isFacultyStaff) === isStaff
+          ? {
+              ...prev,
+              fullName: localizedField(merged, 'fullName', activeLang, merged.fullNameUz || merged.fullName || prev.fullName),
+              position: merged.positionTitleUz || merged.positionTitle || resolvePersonPosition(merged, activeLang) || prev.position,
+              faculty: merged.facultyName || facObj?.nameUz || facObj?.name || merged.faculty?.nameUz || merged.faculty?.name || prev.faculty,
+              department: merged.departmentName || deptObj?.nameUz || deptObj?.name || merged.department?.nameUz || merged.department?.name || (isStaff ? 'Dekanat' : prev.department),
+              phone: merged.phoneNumber || merged.phone || prev.phone,
+              email: merged.email || prev.email,
+              image: getFileUrl(rawImg) || prev.image,
+              rawItem: merged,
+            }
+          : prev
+        );
+      }
+    } catch (e) {
+      console.warn('Failed to load full record for view:', e.message);
+    } finally {
+      setViewLoading(false);
+    }
   };
 
   const openEditModal = async (item) => {
@@ -824,8 +942,8 @@ export default function TeachersAdmin() {
         : await teachersAPI.getById(item.id);
       const full = res?.data || res;
       if (full && (full.id != null || full.fullNameUz || full.fullName)) {
-        const merged = { ...item.rawItem, ...full };
-        setSelectedItem(prev => prev ? { ...prev, rawItem: merged } : prev);
+        const merged = { ...item.rawItem, ...full, isFacultyStaff: isStaff, isDean: isStaff || item.isDean };
+        setSelectedItem(prev => prev ? { ...prev, isFacultyStaff: isStaff, rawItem: merged } : prev);
         fillFormFromPerson(merged, item);
         const url = getFileUrl(full.photoLink || full.photo || full.image);
         if (url) setImagePreview(url);
@@ -849,6 +967,7 @@ export default function TeachersAdmin() {
     setFacultyId('');
     setDepartmentId('');
     setPositionId('');
+    setCustomPositionTitle({ uz: '', ru: '', en: '' });
     setAcademicDegreeId('');
     setOfficeHours('');
     setSortOrder(0);
@@ -876,10 +995,11 @@ export default function TeachersAdmin() {
       const name = (p.nameUz || p.name || p.titleUz || '').toLowerCase();
       return name.includes('dekan') && !name.includes("o'rinbosari");
     });
-    setPositionId(deanPos ? deanPos.id : (positions[0]?.id || ''));
+    setPositionId(deanPos ? String(deanPos.id) : (positions[0]?.id ? String(positions[0].id) : ''));
+    setCustomPositionTitle({ uz: '', ru: '', en: '' });
     setAcademicDegreeId('');
     setOfficeHours('10:00-18:00');
-    setSortOrder(0);
+    setSortOrder(1);
 
     setActiveLang('uz');
     setActiveMenuId(null);
@@ -906,11 +1026,19 @@ export default function TeachersAdmin() {
     <div className="space-y-6 animate-fade-in relative">
       {/* Notification Toast */}
       {notification.show && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 flex items-center gap-3 animate-fade-in z-[70]">
-          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-500 flex items-center justify-center shrink-0">
-            <Check className="w-5 h-5" />
+        <div className={`fixed top-5 left-1/2 -translate-x-1/2 shadow-xl border rounded-xl px-4 py-3 flex items-center gap-3 animate-fade-in z-[200] ${
+          notification.type === 'error'
+            ? 'bg-red-50 dark:bg-red-900/95 border-red-200 dark:border-red-800 text-red-800 dark:text-red-100'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100'
+        }`}>
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+            notification.type === 'error'
+              ? 'bg-red-100 dark:bg-red-800 text-red-600 dark:text-red-200'
+              : 'bg-emerald-100 text-emerald-500'
+          }`}>
+            {notification.type === 'error' ? <X className="w-5 h-5" /> : <Check className="w-5 h-5" />}
           </div>
-          <span className="text-slate-800 dark:text-slate-100 font-medium">{notification.message}</span>
+          <span className="font-medium">{notification.message}</span>
         </div>
       )}
 
@@ -990,7 +1118,7 @@ export default function TeachersAdmin() {
 
       {/* Table section */}
       <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto min-h-[260px]">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/50 text-sm text-slate-800 dark:text-slate-200">
@@ -1004,8 +1132,15 @@ export default function TeachersAdmin() {
               </tr>
             </thead>
             <tbody className="text-sm">
-              {filteredTeachers.map((teacher, index) => (
-                <tr key={`${teacher.isFacultyStaff ? 'staff' : 'teacher'}_${teacher.id}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+              {filteredTeachers.map((teacher, index) => {
+                const rowKey = getRowKey(teacher);
+                const dropdownPosClass = index === 0
+                  ? 'top-2'
+                  : (index >= filteredTeachers.length - 1 && filteredTeachers.length > 2)
+                    ? 'bottom-2'
+                    : 'top-1/2 -translate-y-1/2';
+                return (
+                <tr key={rowKey} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                   <td className="border border-slate-200 dark:border-slate-700 py-4 px-6 text-slate-600 dark:text-slate-400 font-medium text-center">{index + 1}</td>
                   <td className="border border-slate-200 dark:border-slate-700 p-0 text-center w-20">
                     <div className="w-20 h-24 bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto overflow-hidden">
@@ -1033,9 +1168,10 @@ export default function TeachersAdmin() {
                   <td className="border border-slate-200 dark:border-slate-700 py-4 px-6 text-slate-800 dark:text-slate-200 font-medium">{teacher.fullName}</td>
                   <td className="border border-slate-200 dark:border-slate-700 py-4 px-6 text-center relative">
                     <button 
+                      onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleMenu(teacher.id);
+                        toggleMenu(rowKey);
                       }}
                       className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
@@ -1043,10 +1179,10 @@ export default function TeachersAdmin() {
                     </button>
 
                     {/* Dropdown Menu */}
-                    {activeMenuId === teacher.id && (
+                    {activeMenuId === rowKey && (
                       <div 
                         ref={menuRef}
-                        className="absolute right-[80%] top-1/2 -translate-y-1/2 mt-1 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-fade-in"
+                        className={`absolute right-[80%] ${dropdownPosClass} w-48 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-fade-in`}
                         style={{ animationDuration: '0.2s' }}
                       >
                         <button 
@@ -1057,7 +1193,7 @@ export default function TeachersAdmin() {
                           Ilmiy faoliyat
                         </button>
                         <button 
-                          onClick={() => { setSelectedItem(teacher); setActiveMenuId(null); setViewModalOpen(true); }}
+                          onClick={() => openViewModal(teacher)}
                           className="w-full flex items-center gap-3 px-4 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
                         >
                           <Eye className="w-4 h-4" />
@@ -1081,7 +1217,8 @@ export default function TeachersAdmin() {
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -1125,6 +1262,9 @@ export default function TeachersAdmin() {
               </div>
               
               <div className="space-y-4 text-slate-600 dark:text-slate-300 font-medium bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-700/50">
+                {viewLoading && (
+                  <p className="text-xs text-slate-400">Ma'lumotlar yangilanmoqda...</p>
+                )}
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm shrink-0">
                     <ChevronDown className="w-5 h-5 text-slate-400" />
@@ -1152,6 +1292,24 @@ export default function TeachersAdmin() {
                     <p className="text-slate-800 dark:text-slate-200 font-medium">{selectedItem.email}</p>
                   </div>
                 </div>
+                {(selectedItem.rawItem?.cvLink || selectedItem.rawItem?.cv) && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm shrink-0">
+                      <FaRegFilePdf className="w-5 h-5 text-red-500" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">CV</p>
+                      <a
+                        href={getFileUrl(selectedItem.rawItem?.cvLink || selectedItem.rawItem?.cv)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 dark:text-blue-400 hover:underline font-medium text-sm"
+                      >
+                        CV faylni ochish
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1178,15 +1336,17 @@ export default function TeachersAdmin() {
             <div className="flex items-center justify-center gap-3">
               <button 
                 onClick={() => setDeleteModalOpen(false)} 
-                className="flex-1 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors"
+                disabled={deleting}
+                className="flex-1 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors disabled:opacity-50"
               >
                 {t.no}
               </button>
               <button 
                 onClick={handleDelete} 
-                className="flex-1 px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white font-medium rounded-xl transition-colors shadow-sm"
+                disabled={deleting}
+                className="flex-1 px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white font-medium rounded-xl transition-colors shadow-sm disabled:opacity-50"
               >
-                {t.yes}
+                {deleting ? '...' : t.yes}
               </button>
             </div>
           </div>
@@ -1426,15 +1586,17 @@ export default function TeachersAdmin() {
             <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50"
               >
                 {t.cancel}
               </button>
               <button
                 onClick={handleSave}
-                className="px-5 py-2.5 text-sm font-medium text-white bg-[#0eb99c] hover:bg-[#0ba087] rounded-xl transition-colors shadow-sm"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium text-white bg-[#0eb99c] hover:bg-[#0ba087] rounded-xl transition-colors shadow-sm disabled:opacity-50"
               >
-                {t.save}
+                {saving ? '...' : t.save}
               </button>
             </div>
           </div>
@@ -1560,8 +1722,13 @@ export default function TeachersAdmin() {
                       className="w-full h-11 px-4 pr-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none transition-colors appearance-none cursor-pointer"
                     >
                       <option value="">{t.selectPositionPlaceholder}</option>
+                      {positionId === '__custom__' && customPositionTitle.uz && (
+                        <option value="__custom__">
+                          {customPositionTitle[activeLang] || customPositionTitle.uz}
+                        </option>
+                      )}
                       {positions.map(p => (
-                        <option key={p.id} value={p.id}>{getPositionName(p, activeLang, t.deanPositionFallback)}</option>
+                        <option key={p.id} value={String(p.id)}>{getPositionName(p, activeLang, t.deanPositionFallback)}</option>
                       ))}
                     </select>
                     <ChevronDown className="w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -1671,15 +1838,17 @@ export default function TeachersAdmin() {
             <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
               <button
                 onClick={() => setIsDeanModalOpen(false)}
-                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50"
               >
                 {t.cancel}
               </button>
               <button
                 onClick={handleSaveDean}
-                className="px-5 py-2.5 text-sm font-medium text-white bg-[#0066cc] hover:bg-[#0052a3] rounded-xl transition-colors shadow-sm"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium text-white bg-[#0066cc] hover:bg-[#0052a3] rounded-xl transition-colors shadow-sm disabled:opacity-50"
               >
-                {t.save}
+                {saving ? '...' : t.save}
               </button>
             </div>
           </div>

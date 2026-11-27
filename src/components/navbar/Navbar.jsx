@@ -160,17 +160,17 @@ function Navbar() {
       href: item.href,
       dropdown: item.dropdown
         ? item.dropdown.map((drop) => ({
-            key: drop.labelKey,
-            title: t(drop.labelKey),
-            href: drop.href,
-            submenu: drop.submenu
-              ? drop.submenu.map((sub) => ({
-                  key: sub.labelKey,
-                  title: t(sub.labelKey),
-                  href: sub.href,
-                }))
-              : null,
-          }))
+          key: drop.labelKey,
+          title: t(drop.labelKey),
+          href: drop.href,
+          submenu: drop.submenu
+            ? drop.submenu.map((sub) => ({
+              key: sub.labelKey,
+              title: t(sub.labelKey),
+              href: sub.href,
+            }))
+            : null,
+        }))
         : null,
     })
 
@@ -185,33 +185,33 @@ function Navbar() {
 
         const dropdown = sortedCategories.length > 0
           ? sortedCategories.map((cat) => {
-              const hasSubs = Array.isArray(cat.subCategories) && cat.subCategories.length > 0
-              const sortedSubs = hasSubs
-                ? [...cat.subCategories].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
-                : []
+            const hasSubs = Array.isArray(cat.subCategories) && cat.subCategories.length > 0
+            const sortedSubs = hasSubs
+              ? [...cat.subCategories].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
+              : []
 
-              const submenu = sortedSubs.length > 0
-                ? sortedSubs.map((sub) => ({
-                    key: `api-sub-${sub.id}`,
-                    title: sub.name || getLocalizedField(sub, 'name', currentLang),
-                    href: sub.contentType === 'LINK' && sub.linkPath && sub.linkPath !== '#'
-                      ? sub.linkPath.trim()
-                      : `/subcategories/${sub.id}`,
-                  }))
-                : null
+            const submenu = sortedSubs.length > 0
+              ? sortedSubs.map((sub) => ({
+                key: `api-sub-${sub.id}`,
+                title: sub.name || getLocalizedField(sub, 'name', currentLang),
+                href: sub.contentType === 'LINK' && sub.linkPath && sub.linkPath !== '#'
+                  ? sub.linkPath.trim()
+                  : `/subcategories/${sub.id}`,
+              }))
+              : null
 
-              const catDirectLink = cat.linkPath && cat.linkPath !== '#' ? cat.linkPath.trim() : null
-              const defaultCatHref = submenu && submenu.length === 1
-                ? submenu[0].href
-                : `/category/${cat.id}`
+            const catDirectLink = cat.linkPath && cat.linkPath !== '#' ? cat.linkPath.trim() : null
+            const defaultCatHref = submenu && submenu.length === 1
+              ? submenu[0].href
+              : `/category/${cat.id}`
 
-              return {
-                key: `api-cat-${cat.id}`,
-                title: cat.name || getLocalizedField(cat, 'name', currentLang),
-                href: catDirectLink || defaultCatHref,
-                submenu,
-              }
-            })
+            return {
+              key: `api-cat-${cat.id}`,
+              title: cat.name || getLocalizedField(cat, 'name', currentLang),
+              href: catDirectLink || defaultCatHref,
+              submenu,
+            }
+          })
           : null
 
         const menuDirectLink = menu.linkPath && menu.linkPath !== '#' ? menu.linkPath.trim() : null

@@ -1,5 +1,23 @@
 import { request } from './client';
 
+/** Existing file name/path for updates. Never treat preview URLs as MultipartFile. */
+function extractStoredFileName(value) {
+    if (!value) return '';
+    if (typeof value === 'object') {
+        value = value.link || value.url || value.path || value.fileName || value.photoLink || '';
+    }
+    if (typeof value !== 'string') return '';
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return '';
+    try {
+        const path = trimmed.startsWith('http') ? new URL(trimmed).pathname : trimmed;
+        const name = path.split('/').filter(Boolean).pop() || '';
+        return name.split('?')[0];
+    } catch {
+        return trimmed.split('/').pop()?.split('?')[0] || '';
+    }
+}
+
 /**
  * Builds JSON payload for FacultyStaffDTO
  */
@@ -32,6 +50,9 @@ export function buildFacultyStaffPayload(data = {}) {
     if (facultyId != null && facultyId !== '' && String(facultyId) !== 'undefined') {
         payload.facultyId = Number(facultyId) || facultyId;
     }
+
+    const photoLink = extractStoredFileName(data.photo || data.photoLink);
+    if (photoLink) payload.photoLink = photoLink;
 
     return payload;
 }

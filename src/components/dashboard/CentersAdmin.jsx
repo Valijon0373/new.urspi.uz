@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Eye, Edit2, Trash2, Search, X, Check, Phone, Mail, Clock, User, Building, Sparkles, Loader2 } from 'lucide-react';
-import { getStoredCenters, saveStoredCenters, renderCenterIcon, getAutoIcon, DEFAULT_CENTERS_SEED_DATA } from '../../data/centersData';
+import { getStoredCenters, saveStoredCenters, renderCenterIcon, getAutoIcon, sortCenters, DEFAULT_CENTERS_SEED_DATA } from '../../data/centersData';
 import { centersAPI } from '../../api';
 
 const AVAILABLE_ICONS = [
@@ -83,7 +83,7 @@ export default function CentersAdmin() {
   const loadCenters = async () => {
     try {
       const res = await centersAPI.getAll();
-      const rawData = Array.isArray(res) ? res : (res?.data || []);
+      const rawData = sortCenters(Array.isArray(res) ? res : (res?.data || []));
       const formatted = rawData.map(c => {
         const titleUz = c.nameUz || c.name || '';
         return {

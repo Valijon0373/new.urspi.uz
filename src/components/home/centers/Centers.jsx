@@ -3,6 +3,7 @@ import { ChevronRight, ArrowRight, Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { centersAPI, localizedField } from '../../../api';
+import { sortCenters } from '../../../data/centersData';
 
 export default function Centers() {
   const { t, i18n } = useTranslation();
@@ -16,7 +17,7 @@ export default function Centers() {
     const fetchCenters = async () => {
       setLoading(true);
       try {
-        const res = await centersAPI.getLanding(0, 8, currentLang);
+        const res = await centersAPI.getLanding(0, 100, currentLang);
         let rawData = res?.data?.content || res?.content || res?.data || (Array.isArray(res) ? res : []);
         
         if (!rawData || rawData.length === 0) {
@@ -25,7 +26,7 @@ export default function Centers() {
         }
 
         if (isMounted) {
-          const formatted = rawData.slice(0, 8).map((c, index) => {
+          const formatted = sortCenters(rawData).slice(0, 8).map((c, index) => {
             const title = localizedField(c, 'name', currentLang, localizedField(c, 'title', currentLang, "MARKAZ VA BÖLIM"));
             const description = localizedField(c, 'description', currentLang, "");
             return {

@@ -11,22 +11,13 @@ export const initialCenters = [];
 
 export const DEFAULT_CENTERS_SEED_DATA = [
   {
-    nameUz: "Ta'lim sifatini nazorat qilish bo'limi",
-    nameRu: "Отдел контроля качества образования",
-    nameEn: "Education Quality Control Department",
-    descriptionUz: "Ta'lim jarayoni va ta'lim sifatini muntazam monitoring hamda tahlil qilish bo'limi.",
-    descriptionRu: "Отдел регулярного мониторинга и анализа учебного процесса и качества образования.",
-    descriptionEn: "Department for regular monitoring and analysis of the educational process and education quality.",
-    iconName: "PieChart"
-  },
-  {
-    nameUz: "Ilmiy tadqiqotlar, innovatsiyalar va ilmiy-pedagog kadrlar tayyorlash bo'limi",
-    nameRu: "Отдел научных исследований, инноваций и подготовки научно-педагогических кадров",
-    nameEn: "Scientific Research, Innovation and Scientific-Pedagogical Staff Training Department",
-    descriptionUz: "Ilmiy-tadqiqot loyihalarini muvofiqlashtirish, innovatsion faoliyat va ilmiy kadrlar tayyorlash.",
-    descriptionRu: "Координация научно-исследовательских проектов, инновационная деятельность и подготовка научных кадров.",
-    descriptionEn: "Coordination of scientific research projects, innovative activities, and training of scientific staff.",
-    iconName: "GraduationCap"
+    nameUz: "Registrator ofisi",
+    nameRu: "Офис регистратора",
+    nameEn: "Registrar's Office",
+    descriptionUz: "Talabalarning akademik ko'rsatkichlari, reytingi hamda o'zlashtirish hujjatlarini tizimli yuritish.",
+    descriptionRu: "Систематическое ведение академических показателей, рейтингов и документов успеваемости студентов.",
+    descriptionEn: "Systematic maintenance of students' academic performance records, grades, and ratings.",
+    iconName: "Briefcase"
   },
   {
     nameUz: "O'quv uslubiy boshqarmasi",
@@ -38,13 +29,13 @@ export const DEFAULT_CENTERS_SEED_DATA = [
     iconName: "Library"
   },
   {
-    nameUz: "Jismoniy va yuridik shaxslarning murojaatlari bilan ishlash, nazorat va monitoring bo'limi",
-    nameRu: "Отдел по работе с обращениями физических и юридических лиц, контроля и мониторинга",
-    nameEn: "Department for Appeals of Physical and Legal Entities, Control and Monitoring",
-    descriptionUz: "Fuqarolar va yuridik shaxslarning murojaatlarini o'z vaqtida ko'rib chiqish va ijro intizomi monitoringi.",
-    descriptionRu: "Своевременное рассмотрение обращений граждан и юридических лиц, мониторинг исполнительской дисциплины.",
-    descriptionEn: "Timely review of appeals from citizens and legal entities, monitoring execution discipline.",
-    iconName: "Users"
+    nameUz: "Ta'lim sifatini nazorat qilish bo'limi",
+    nameRu: "Отдел контроля качества образования",
+    nameEn: "Education Quality Control Department",
+    descriptionUz: "Ta'lim jarayoni va ta'lim sifatini muntazam monitoring hamda tahlil qilish bo'limi.",
+    descriptionRu: "Отдел регулярного мониторинга и анализа учебного процесса и качества образования.",
+    descriptionEn: "Department for regular monitoring and analysis of the educational process and education quality.",
+    iconName: "PieChart"
   },
   {
     nameUz: "Magistratura bo'limi",
@@ -56,13 +47,13 @@ export const DEFAULT_CENTERS_SEED_DATA = [
     iconName: "Award"
   },
   {
-    nameUz: "Xodimlar bo'limi",
-    nameRu: "Отдел кадров",
-    nameEn: "Human Resources Department",
-    descriptionUz: "Professor-o'qituvchilar va hodimlarning shaxsiy tarkibi hisobini yuritish va mehnat munosabatlari.",
-    descriptionRu: "Ведение учета личного состава профессорско-преподавательского состава и сотрудников, трудовые отношения.",
-    descriptionEn: "Maintaining personnel records of teaching staff and employees, managing labor relations.",
-    iconName: "UserCheck"
+    nameUz: "Iqtidorli talabalar bilan ishlash bo'limi",
+    nameRu: "Отдел по работе с одаренными студентами",
+    nameEn: "Department for Work with Talented Students",
+    descriptionUz: "Iqtidorli talabalarni aniqlash, olimpiada va davlat stipendiyalariga tayyorlash.",
+    descriptionRu: "Выявление одаренных студентов, подготовка к олимпиадам и государственным стипендиям.",
+    descriptionEn: "Identifying talented students, preparing them for Olympiads and state scholarships.",
+    iconName: "Star"
   },
   {
     nameUz: "Yoshlar bilan ishlash va ma'naviyat-ma'rifat bo'limi",
@@ -74,13 +65,31 @@ export const DEFAULT_CENTERS_SEED_DATA = [
     iconName: "Sparkles"
   },
   {
-    nameUz: "Iqtidorli talabalar bilan ishlash bo'limi",
-    nameRu: "Отдел по работе с одаренными студентами",
-    nameEn: "Department for Work with Talented Students",
-    descriptionUz: "Iqtidorli talabalarni aniqlash, olimpiada va davlat stipendiyalariga tayyorlash.",
-    descriptionRu: "Выявление одаренных студентов, подготовка к олимпиадам и государственным стипендиям.",
-    descriptionEn: "Identifying talented students, preparing them for Olympiads and state scholarships.",
-    iconName: "Star"
+    nameUz: "Ilmiy tadqiqotlar, innovatsiyalar va ilmiy-pedagog kadrlar tayyorlash bo'limi",
+    nameRu: "Отдел научных исследований, инноваций и подготовки научно-педагогических кадров",
+    nameEn: "Scientific Research, Innovation and Scientific-Pedagogical Staff Training Department",
+    descriptionUz: "Ilmiy-tadqiqot loyihalarini muvofiqlashtirish, innovatsion faoliyat va ilmiy kadrlar tayyorlash.",
+    descriptionRu: "Координация научно-исследовательских проектов, инновационная деятельность и подготовка научных кадров.",
+    descriptionEn: "Coordination of scientific research projects, innovative activities, and training of scientific staff.",
+    iconName: "GraduationCap"
+  },
+  {
+    nameUz: "Jismoniy va yuridik shaxslarning murojaatlari bilan ishlash, nazorat va monitoring bo'limi",
+    nameRu: "Отдел по работе с обращениями физических и юридических лиц, контроля и мониторинга",
+    nameEn: "Department for Appeals of Physical and Legal Entities, Control and Monitoring",
+    descriptionUz: "Fuqarolar va yuridik shaxslarning murojaatlarini o'z vaqtida ko'rib chiqish va ijro intizomi monitoringi.",
+    descriptionRu: "Своевременное рассмотрение обращений граждан и юридических лиц, мониторинг исполнительской дисциплины.",
+    descriptionEn: "Timely review of appeals from citizens and legal entities, monitoring execution discipline.",
+    iconName: "Users"
+  },
+  {
+    nameUz: "Xodimlar bo'limi",
+    nameRu: "Отдел кадров",
+    nameEn: "Human Resources Department",
+    descriptionUz: "Professor-o'qituvchilar va hodimlarning shaxsiy tarkibi hisobini yuritish va mehnat munosabatlari.",
+    descriptionRu: "Ведение учета личного состава профессорско-преподавательского состава и сотрудников, трудовые отношения.",
+    descriptionEn: "Maintaining personnel records of teaching staff and employees, managing labor relations.",
+    iconName: "UserCheck"
   },
   {
     nameUz: "Yurist konsult bo'limi",
@@ -173,15 +182,6 @@ export const DEFAULT_CENTERS_SEED_DATA = [
     iconName: "Heart"
   },
   {
-    nameUz: "Registrator ofisi",
-    nameRu: "Офис регистратора",
-    nameEn: "Registrar's Office",
-    descriptionUz: "Talabalarning akademik ko'rsatkichlari, reytingi hamda o'zlashtirish hujjatlarini tizimli yuritish.",
-    descriptionRu: "Систематическое ведение академических показателей, рейтингов и документов успеваемости студентов.",
-    descriptionEn: "Systematic maintenance of students' academic performance records, grades, and ratings.",
-    iconName: "Briefcase"
-  },
-  {
     nameUz: "O'qitishning texnik vositalari bo'limi",
     nameRu: "Отдел технических средств обучения",
     nameEn: "Technical Learning Media Department",
@@ -191,6 +191,43 @@ export const DEFAULT_CENTERS_SEED_DATA = [
     iconName: "Cpu"
   }
 ];
+
+const CENTER_PRIORITY_PATTERNS = [
+  /registrator|registrar|регистратор/i,
+  /uslubiy|учебно[\s-]*методич|methodological/i,
+  /sifatini|качества\s+образования|quality\s+control/i,
+  /magistratura|магистратур|master['’]?s/i,
+  /iqtidorli|одар[её]нн|talented/i,
+  /yo[sş]h?lar|ma['’`ʼ]?naviyat|молод[её]ж|youth/i,
+];
+
+export const getCenterPriority = (center) => {
+  if (!center) return CENTER_PRIORITY_PATTERNS.length;
+  const text = [
+    center.nameUz,
+    center.nameRu,
+    center.nameEn,
+    center.name,
+    typeof center.title === 'string' ? center.title : '',
+    center.title?.uz,
+    center.title?.ru,
+    center.title?.en,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  const idx = CENTER_PRIORITY_PATTERNS.findIndex((pattern) => pattern.test(text));
+  return idx === -1 ? CENTER_PRIORITY_PATTERNS.length : idx;
+};
+
+export const sortCenters = (list = []) => {
+  if (!Array.isArray(list)) return [];
+  return [...list]
+    .map((item, index) => ({ item, index, priority: getCenterPriority(item) }))
+    .sort((a, b) => (a.priority !== b.priority ? a.priority - b.priority : a.index - b.index))
+    .map((entry) => entry.item);
+};
 
 export const renderCenterIcon = (iconName, className = "w-10 h-10 text-blue-500") => {
   switch (iconName) {

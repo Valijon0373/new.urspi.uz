@@ -196,7 +196,10 @@ export default function EmployeesAdmin() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [editMode, setEditMode] = useState(false);
-  const [notification, setNotification] = useState({ show: false, message: '' });
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [viewLoading, setViewLoading] = useState(false);
+  const [notification, setNotification] = useState({ show: false, message: '', type: 'success' });
 
   const [activeLang, setActiveLang] = useState('uz');
   const t = modalI18n[activeLang] || modalI18n.uz;
@@ -239,10 +242,21 @@ export default function EmployeesAdmin() {
   const [employeesList, setEmployeesList] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const extractArray = (payload) => {
+    if (!payload) return [];
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload.content)) return payload.content;
+    if (Array.isArray(payload.data?.content)) return payload.data.content;
+    if (Array.isArray(payload.data)) return payload.data;
+    if (Array.isArray(payload.items)) return payload.items;
+    if (Array.isArray(payload.result)) return payload.result;
+    return [];
+  };
+
   const fetchPositions = async () => {
     try {
       const res = await positionsAPI.getAll();
-      const rawData = Array.isArray(res) ? res : (res?.data || []);
+      const rawData = extractArray(res);
       setPositions(rawData);
       return rawData;
     } catch (e) {
@@ -256,11 +270,14 @@ export default function EmployeesAdmin() {
     let rawData = [];
     try {
       const res = await centersAPI.getAll();
-      rawData = Array.isArray(res) ? res : (res?.data || []);
+      rawData = extractArray(res);
     } catch (e1) {
+      // fallback below
+    }
+    if (rawData.length === 0) {
       try {
         const res = await centersAPI.getLanding(0, 100);
-        rawData = res?.data?.content || (Array.isArray(res?.data) ? res.data : []);
+        rawData = extractArray(res);
       } catch (e2) {
         console.warn('Failed to fetch centers:', e2.message);
       }
@@ -274,11 +291,14 @@ export default function EmployeesAdmin() {
     let apiData = [];
     try {
       const res = await employeesAPI.getAll();
-      apiData = Array.isArray(res) ? res : (res?.data || []);
+      apiData = extractArray(res);
     } catch (e) {
+      // fallback below
+    }
+    if (apiData.length === 0) {
       try {
         const res = await employeesAPI.getLanding(0, 100);
-        apiData = res?.data?.content || (Array.isArray(res?.data) ? res.data : []);
+        apiData = extractArray(res);
       } catch (e2) {
         console.warn('API error in fetchEmployees:', e2.message);
       }
@@ -340,22 +360,18 @@ export default function EmployeesAdmin() {
     setActiveMenuId(activeMenuId === id ? null : id);
   };
 
-  const showNotification = (msg) => {
-    setNotification({ show: true, message: msg });
+  const showNotification = (msg, type = 'success') => {
+    setNotification({ show: true, message: msg, type });
     setTimeout(() => {
-      setNotification({ show: false, message: '' });
+      setNotification({ show: false, message: '', type: 'success' });
     }, 5000);
   };
 
   const handleSave = async () => {
+    if (saving) return;
     const missingFields = [];
 
-    // 1. Photo validation
-    if (!photoFile && !imagePreview) {
-      missingFields.push(t.missingPhoto);
-    }
-
-    // 2. Full Name validation
+    // 1. Full Name validation
     const fullNameUz = formData.fullName.uz?.trim() || formData.fullName.ru?.trim() || formData.fullName.en?.trim();
     if (!fullNameUz) {
       missingFields.push(t.missingFullName);
@@ -363,7 +379,7 @@ export default function EmployeesAdmin() {
     const fullNameRu = formData.fullName.ru?.trim() || fullNameUz || '';
     const fullNameEn = formData.fullName.en?.trim() || fullNameUz || '';
 
-    // 3. Position validation
+    // 2. Position validation
     const posUz = formData.position.uz?.trim() || formData.position.ru?.trim() || formData.position.en?.trim();
     if (!posUz) {
       missingFields.push(t.missingPosition);
@@ -371,116 +387,176 @@ export default function EmployeesAdmin() {
     const posRu = formData.position.ru?.trim() || posUz || '';
     const posEn = formData.position.en?.trim() || posUz || '';
 
-    // 4. Phone validation
+    // 3. Phone validation (optional if left default '+998 ', otherwise require at least 9 digits)
     const phoneDigits = formData.phone.replace(/\D/g, '');
-    if (phoneDigits.length < 12) {
+    const hasPhoneInput = phoneDigits.length > 0 && phoneDigits !== '998';
+    if (hasPhoneInput && phoneDigits.length < 9) {
       missingFields.push(t.missingPhone);
     }
+    const normalizedPhone = hasPhoneInput
+      ? (phoneDigits.startsWith('998') ? `+${phoneDigits}` : `+998${phoneDigits}`)
+      : '';
 
-    // 5. Email validation
-    if (!formData.email?.trim() || !formData.email.includes('@')) {
+    // 4. Email validation (validate format if provided)
+    const trimmedEmail = formData.email?.trim() || '';
+    if (trimmedEmail && !trimmedEmail.includes('@')) {
       missingFields.push(t.missingEmail);
     }
 
-    // 6. Center ID validation
+    // 5. Center ID validation
     if (!centerId) {
       missingFields.push(t.missingCenter);
     }
 
-    // Show alert and notification if any mandatory fields are missing
     if (missingFields.length > 0) {
       const msg = `${t.mandatoryPrefix}${missingFields.join(', ')}`;
-      alert(msg);
-      showNotification(msg);
+      showNotification(msg, 'error');
       return;
     }
 
+    setSaving(true);
     try {
-      const fd = new FormData();
-      fd.append('fullNameUz', fullNameUz);
-      fd.append('fullNameRu', fullNameRu);
-      fd.append('fullNameEn', fullNameEn);
-      fd.append('fullName', fullNameUz);
-      fd.append('phoneNumber', phoneDigits.startsWith('998') ? `+${phoneDigits}` : `+998${phoneDigits}`);
-      fd.append('email', formData.email.trim());
-      fd.append('positionTitleUz', posUz);
-      fd.append('positionTitleRu', posRu);
-      fd.append('positionTitleEn', posEn);
-      if (selectedPositionId) {
-        fd.append('positionId', String(selectedPositionId));
-      }
-      fd.append('centerId', centerId);
-      if (photoFile) fd.append('photo', photoFile);
-      if (cvFile) fd.append('cv', cvFile);
+      const payloadData = {
+        fullNameUz,
+        fullNameRu,
+        fullNameEn,
+        phoneNumber: normalizedPhone,
+        email: trimmedEmail,
+        positionTitleUz: posUz,
+        positionTitleRu: posRu,
+        positionTitleEn: posEn,
+        positionId: selectedPositionId || undefined,
+        centerId: String(centerId),
+        photo: photoFile || selectedItem?.rawItem?.photoLink || selectedItem?.rawItem?.photo || '',
+        cv: cvFile,
+        sortOrder: selectedItem?.rawItem?.sortOrder ?? 0,
+      };
 
       if (editMode && selectedItem) {
-        await employeesAPI.update(selectedItem.id, fd);
+        await employeesAPI.update(selectedItem.id, payloadData);
       } else {
-        await employeesAPI.create(fd);
+        await employeesAPI.create(payloadData);
       }
     } catch (apiErr) {
       console.warn('Backend API save failed:', apiErr.message);
-      showNotification(apiErr.message || "Backendga saqlashda xatolik yuz berdi");
+      showNotification(apiErr.message || "Backendga saqlashda xatolik yuz berdi", 'error');
+      setSaving(false);
       return;
     }
 
+    setSaving(false);
     setSearchTerm('');
     setSelectedDepartment('');
     showNotification(editMode ? t.employeeUpdatedSuccess : t.employeeSavedSuccess);
     setIsModalOpen(false);
     setPhotoFile(null);
     setCvFile(null);
+    window.dispatchEvent(new Event('urspi_employees_updated'));
     fetchEmployees();
   };
 
   const handleDelete = async () => {
-    if (!selectedItem) return;
+    if (!selectedItem || deleting) return;
+    setDeleting(true);
     try {
       await employeesAPI.delete(selectedItem.id);
       showNotification(t.deletedSuccess);
       setDeleteModalOpen(false);
+      setSelectedItem(null);
+      window.dispatchEvent(new Event('urspi_employees_updated'));
       fetchEmployees();
     } catch (e) {
       console.warn("API delete failed:", e.message);
-      showNotification(e.message || t.deleteError);
+      showNotification(e.message || t.deleteError, 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const openEditModal = (item) => {
-    setEditMode(true);
+  const openViewModal = async (item) => {
     setSelectedItem(item);
+    setActiveMenuId(null);
+    setViewModalOpen(true);
+    setViewLoading(true);
+    try {
+      const res = await employeesAPI.getById(item.id);
+      const full = res?.data || res;
+      if (full && (full.id != null || full.fullNameUz || full.fullName)) {
+        const merged = { ...item.rawItem, ...full };
+        const matchedCenter = centers.find(c => String(c.id) === String(merged.centerId || merged.center?.id));
+        setSelectedItem(prev => prev && String(prev.id) === String(item.id)
+          ? {
+              ...prev,
+              fullName: merged.fullNameUz || merged.fullName || prev.fullName,
+              position: merged.positionTitleUz || merged.positionTitle || prev.position,
+              phone: merged.phoneNumber || merged.phone || prev.phone,
+              email: merged.email || prev.email,
+              department: merged.center?.nameUz || merged.center?.name || matchedCenter?.nameUz || matchedCenter?.name || prev.department,
+              image: getFileUrl(merged.photoLink || merged.photo || merged.image) || prev.image,
+              rawItem: merged,
+            }
+          : prev
+        );
+      }
+    } catch (e) {
+      console.warn('Failed to load employee details for view:', e.message);
+    } finally {
+      setViewLoading(false);
+    }
+  };
+
+  const fillEditForm = (raw, item) => {
+    const src = raw || {};
     setFormData({
       fullName: {
-        uz: item.rawItem?.fullNameUz || item.fullName || '',
-        ru: item.rawItem?.fullNameRu || '',
-        en: item.rawItem?.fullNameEn || ''
+        uz: src.fullNameUz || src.fullName || item?.fullName || '',
+        ru: src.fullNameRu || '',
+        en: src.fullNameEn || ''
       },
       position: {
-        uz: item.rawItem?.positionTitleUz || item.position || '',
-        ru: item.rawItem?.positionTitleRu || '',
-        en: item.rawItem?.positionTitleEn || ''
+        uz: src.positionTitleUz || src.positionTitle || item?.position || '',
+        ru: src.positionTitleRu || '',
+        en: src.positionTitleEn || ''
       },
-      phone: item.phone || '+998 ',
-      email: item.email || '',
-      department: item.department || '',
+      phone: src.phoneNumber || src.phone || item?.phone || '+998 ',
+      email: src.email || item?.email || '',
+      department: src.center?.nameUz || src.center?.name || item?.department || '',
     });
 
-    const posId = item.rawItem?.positionId || item.rawItem?.position?.id;
-    const currentTitleUz = item.rawItem?.positionTitleUz || item.position || '';
-    const matchedPos = positions.find(p => String(p.id) === String(posId)) || 
+    const posId = src.positionId || src.position?.id;
+    const currentTitleUz = src.positionTitleUz || src.positionTitle || item?.position || '';
+    const matchedPos = positions.find(p => String(p.id) === String(posId)) ||
                        positions.find(p => (p.nameUz || p.titleUz || p.name || p.title || '').toLowerCase() === currentTitleUz.toLowerCase());
-    if (matchedPos) {
-      setSelectedPositionId(String(matchedPos.id));
-    } else {
-      setSelectedPositionId('');
-    }
+    setSelectedPositionId(matchedPos ? String(matchedPos.id) : '');
 
-    setCenterId(item.centerId || item.rawItem?.centerId || item.rawItem?.center?.id || '');
+    const cId = src.centerId || src.center?.id || item?.centerId || '';
+    setCenterId(cId ? String(cId) : '');
+  };
+
+  const openEditModal = async (item) => {
+    setEditMode(true);
+    setSelectedItem(item);
+    fillEditForm(item.rawItem, item);
     setImagePreview(item.image || null);
     setPhotoFile(null);
     setCvFile(null);
     setActiveLang('uz');
+    setActiveMenuId(null);
     setIsModalOpen(true);
+
+    try {
+      const res = await employeesAPI.getById(item.id);
+      const full = res?.data || res;
+      if (full && (full.id != null || full.fullNameUz || full.fullName)) {
+        const merged = { ...item.rawItem, ...full };
+        setSelectedItem(prev => prev ? { ...prev, rawItem: merged } : prev);
+        fillEditForm(merged, item);
+        const url = getFileUrl(merged.photoLink || merged.photo || merged.image);
+        if (url) setImagePreview(url);
+      }
+    } catch (e) {
+      console.warn('Failed to load employee details for edit:', e.message);
+    }
   };
 
   const openAddModal = () => {
@@ -513,11 +589,19 @@ export default function EmployeesAdmin() {
     <div className="space-y-6 animate-fade-in relative">
       {/* Notification Toast */}
       {notification.show && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 flex items-center gap-3 animate-fade-in z-[70]">
-          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-500 flex items-center justify-center shrink-0">
-            <Check className="w-5 h-5" />
+        <div className={`fixed top-5 left-1/2 -translate-x-1/2 shadow-xl border rounded-xl px-4 py-3 flex items-center gap-3 animate-fade-in z-[200] ${
+          notification.type === 'error'
+            ? 'bg-red-50 dark:bg-red-900/95 border-red-200 dark:border-red-800 text-red-800 dark:text-red-100'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100'
+        }`}>
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+            notification.type === 'error'
+              ? 'bg-red-100 dark:bg-red-800 text-red-600 dark:text-red-200'
+              : 'bg-emerald-100 text-emerald-500'
+          }`}>
+            {notification.type === 'error' ? <X className="w-5 h-5" /> : <Check className="w-5 h-5" />}
           </div>
-          <span className="text-slate-800 dark:text-slate-100 font-medium">{notification.message}</span>
+          <span className="font-medium">{notification.message}</span>
         </div>
       )}
 
@@ -580,7 +664,7 @@ export default function EmployeesAdmin() {
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto min-h-[260px]">
             <table className="w-full text-left border-collapse min-w-[900px]">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/50 text-sm text-slate-800 dark:text-slate-200">
@@ -593,7 +677,13 @@ export default function EmployeesAdmin() {
                 </tr>
               </thead>
               <tbody className="text-sm">
-                {filteredEmployees.map((employee, index) => (
+                {filteredEmployees.map((employee, index) => {
+                  const dropdownPosClass = index === 0
+                    ? 'top-2'
+                    : (index >= filteredEmployees.length - 1 && filteredEmployees.length > 2)
+                      ? 'bottom-2'
+                      : 'top-1/2 -translate-y-1/2';
+                  return (
                   <tr key={employee.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="border border-slate-200 dark:border-slate-700 py-4 px-6 text-slate-600 dark:text-slate-400 font-medium text-center">{index + 1}</td>
                     <td className="border border-slate-200 dark:border-slate-700 p-0 text-center w-20">
@@ -612,6 +702,7 @@ export default function EmployeesAdmin() {
                     <td className="border border-slate-200 dark:border-slate-700 py-4 px-6 text-slate-800 dark:text-slate-200 font-bold">{employee.fullName}</td>
                     <td className="border border-slate-200 dark:border-slate-700 py-4 px-6 text-center relative">
                       <button 
+                        onMouseDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleMenu(employee.id);
@@ -625,18 +716,18 @@ export default function EmployeesAdmin() {
                       {activeMenuId === employee.id && (
                         <div 
                           ref={menuRef}
-                          className="absolute right-[80%] top-1/2 -translate-y-1/2 mt-1 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-fade-in"
+                          className={`absolute right-[80%] ${dropdownPosClass} w-44 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-fade-in`}
                           style={{ animationDuration: '0.2s' }}
                         >
                           <button 
-                            onClick={() => { setSelectedItem(employee); setActiveMenuId(null); setViewModalOpen(true); }}
+                            onClick={() => openViewModal(employee)}
                             className="w-full flex items-center gap-3 px-4 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
                           >
                             <Eye className="w-4 h-4" />
                             Ko'rish
                           </button>
                           <button 
-                            onClick={() => { openEditModal(employee); setActiveMenuId(null); }}
+                            onClick={() => openEditModal(employee)}
                             className="w-full flex items-center gap-3 px-4 py-2 text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -653,7 +744,8 @@ export default function EmployeesAdmin() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -697,7 +789,11 @@ export default function EmployeesAdmin() {
                 </h2>
               </div>
               
-              <div className="space-y-4 text-slate-600 dark:text-slate-300 font-medium bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-700/50">                <div className="flex items-center gap-3">
+              <div className="space-y-4 text-slate-600 dark:text-slate-300 font-medium bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-700/50">
+                {viewLoading && (
+                  <p className="text-xs text-slate-400">Ma'lumotlar yangilanmoqda...</p>
+                )}
+                <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm shrink-0">
                     <ChevronDown className="w-5 h-5 text-slate-400" />
                   </div>
@@ -724,6 +820,24 @@ export default function EmployeesAdmin() {
                     <p className="text-slate-800 dark:text-slate-200 font-medium">{selectedItem.email}</p>
                   </div>
                 </div>
+                {(selectedItem.rawItem?.cvLink || selectedItem.rawItem?.cv) && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm shrink-0">
+                      <FaRegFilePdf className="w-5 h-5 text-red-500" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">CV</p>
+                      <a
+                        href={getFileUrl(selectedItem.rawItem?.cvLink || selectedItem.rawItem?.cv)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 dark:text-blue-400 hover:underline font-medium text-sm"
+                      >
+                        CV faylni ochish
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -750,15 +864,17 @@ export default function EmployeesAdmin() {
             <div className="flex items-center justify-center gap-3">
               <button 
                 onClick={() => setDeleteModalOpen(false)} 
-                className="flex-1 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors"
+                disabled={deleting}
+                className="flex-1 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors disabled:opacity-50"
               >
                 {t.no}
               </button>
               <button 
                 onClick={handleDelete} 
-                className="flex-1 px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white font-medium rounded-xl transition-colors shadow-sm"
+                disabled={deleting}
+                className="flex-1 px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white font-medium rounded-xl transition-colors shadow-sm disabled:opacity-50"
               >
-                {t.yes}
+                {deleting ? '...' : t.yes}
               </button>
             </div>
           </div>
@@ -805,7 +921,7 @@ export default function EmployeesAdmin() {
                     <>
                       <Upload className="w-6 h-6 text-slate-400 group-hover:text-blue-500 mb-1" />
                       <span className="text-[10px] text-slate-500 group-hover:text-blue-500 font-medium text-center leading-tight">
-                        {t.uploadPhoto} <span className="text-red-500">*</span>
+                        {t.uploadPhoto}
                       </span>
                     </>
                   )}
@@ -869,9 +985,9 @@ export default function EmployeesAdmin() {
                           setFormData(prev => ({
                             ...prev,
                             position: {
-                              uz: posObj.nameUz || posObj.titleUz || posObj.name || posObj.title || '',
-                              ru: posObj.nameRu || posObj.titleRu || posObj.name || posObj.title || '',
-                              en: posObj.nameEn || posObj.titleEn || posObj.name || posObj.title || ''
+                              uz: getPositionName(posObj, 'uz', posObj.nameUz || posObj.titleUz || posObj.name || posObj.title || ''),
+                              ru: getPositionName(posObj, 'ru', posObj.nameRu || posObj.titleRu || posObj.name || posObj.title || ''),
+                              en: getPositionName(posObj, 'en', posObj.nameEn || posObj.titleEn || posObj.name || posObj.title || '')
                             }
                           }));
                         }
@@ -952,7 +1068,7 @@ export default function EmployeesAdmin() {
                     >
                       <option value="">{t.selectCenterPlaceholder}</option>
                       {centers.map(c => (
-                        <option key={c.id} value={c.id}>
+                        <option key={c.id} value={String(c.id)}>
                           {localizedField(c, 'name', activeLang, c.nameUz || c.name || t.centerFallback)}
                         </option>
                       ))}
@@ -967,15 +1083,17 @@ export default function EmployeesAdmin() {
             <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50"
               >
                 {t.cancel}
               </button>
               <button
                 onClick={handleSave}
-                className="px-5 py-2.5 text-sm font-medium text-white bg-[#0eb99c] hover:bg-[#0ba087] rounded-xl transition-colors shadow-sm"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium text-white bg-[#0eb99c] hover:bg-[#0ba087] rounded-xl transition-colors shadow-sm disabled:opacity-50"
               >
-                {t.save}
+                {saving ? '...' : t.save}
               </button>
             </div>
           </div>

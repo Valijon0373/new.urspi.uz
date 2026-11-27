@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { renderCenterIcon, getAutoIcon } from '../../data/centersData'
+import { renderCenterIcon, getAutoIcon, sortCenters } from '../../data/centersData'
 import { centersAPI, localizedField } from '../../api'
 
 export const centers = [];
@@ -27,7 +27,8 @@ export default function CentersPage() {
         const fallback = await centersAPI.getAll(currentLang);
         rawData = Array.isArray(fallback) ? fallback : (fallback?.data || []);
       }
-      const formatted = rawData.map((c, index) => {
+      const sortedData = sortCenters(rawData);
+      const formatted = sortedData.map((c, index) => {
         const centerTitle = localizedField(c, 'name', currentLang, localizedField(c, 'title', currentLang, "MARKAZ"));
         return {
           id: c.id || index + 1,
@@ -38,7 +39,6 @@ export default function CentersPage() {
           iconName: c.iconName || c.icon || getAutoIcon(centerTitle)
         };
       });
-      setCenterList(formatted);
       setCenterList(formatted);
     } catch (e) {
       console.warn('Failed to load centers from API:', e.message);
