@@ -118,7 +118,9 @@ export const getFileUrl = (link) => {
  * Central API request helper
  */
 export async function request(endpoint, options = {}) {
-    startLoading();
+    if (!options.skipLoading) {
+        startLoading();
+    }
     try {
         const token = getAuthToken();
         const headers = options.headers ? { ...options.headers } : {};
@@ -203,6 +205,8 @@ export async function request(endpoint, options = {}) {
         }
         return await response.text();
     } finally {
-        stopLoading();
+        if (!options.skipLoading) {
+            stopLoading();
+        }
     }
 }

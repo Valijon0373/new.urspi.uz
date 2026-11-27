@@ -29,3 +29,4 @@ export * from './hemis';
 export * from './menuLanding';
 export * from './menuAdmin';
 export * from './menuStorage';
+export * from './settings';

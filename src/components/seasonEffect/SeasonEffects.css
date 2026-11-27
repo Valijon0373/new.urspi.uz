@@ -15,6 +15,7 @@
   animation-name: fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+  will-change: transform;
 }
 
 .particle-shape {
@@ -22,12 +23,31 @@
   animation-iteration-count: infinite;
 }
 
-.particle-qish .particle-shape {
-  width: 8px;
-  height: 8px;
-  background-color: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  box-shadow: 0 0 5px rgba(255, 255, 255, 0.6);
+/* Winter crystal snowflake layers */
+.particle-qish {
+  top: -60px;
+}
+
+.snowflake-sway {
+  animation-name: snow-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.snowflake-crystal {
+  animation-name: spin;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+  filter: drop-shadow(0 1px 3px rgba(59, 130, 246, 0.35))
+    drop-shadow(0 0 6px rgba(255, 255, 255, 0.65));
+}
+
+.snowflake-svg {
+  display: block;
+  overflow: visible;
 }
 
 .particle-bahor .particle-shape {
@@ -47,19 +67,42 @@
 }
 
 @keyframes fall {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(110vh); }
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, calc(100vh + 120px), 0);
+  }
+}
+
+@keyframes snow-sway {
+  0% {
+    transform: translate3d(calc(var(--sway-x, 20px) * -1), 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--sway-x, 20px), 0, 0);
+  }
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes spin-wobble {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(180deg) scale(1.2); }
-  100% { transform: rotate(360deg) scale(1); }
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.2);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
 }
 
 .rain-particle {
@@ -67,13 +110,27 @@
   top: -20vh;
   width: 1.5px;
   height: 25px;
-  background: linear-gradient(to bottom, rgba(200,200,200,0), rgba(150, 200, 255, 0.6));
+  background: linear-gradient(to bottom, rgba(200, 200, 200, 0), rgba(150, 200, 255, 0.6));
   animation-name: rain-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
 
 @keyframes rain-fall {
-  0% { transform: translateY(0) rotate(15deg); }
-  100% { transform: translateY(120vh) rotate(15deg); }
+  0% {
+    transform: translateY(0) rotate(15deg);
+  }
+  100% {
+    transform: translateY(120vh) rotate(15deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .particle,
+  .snowflake-sway,
+  .snowflake-crystal,
+  .particle-shape,
+  .rain-particle {
+    animation-duration: 30s !important;
+  }
 }
