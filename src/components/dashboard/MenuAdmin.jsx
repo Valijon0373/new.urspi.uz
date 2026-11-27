@@ -826,11 +826,10 @@ export default function MenuAdmin() {
     const isActive = status === 'ACTIVE';
     return (
       <span
-        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-          isActive
-            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-            : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
-        }`}
+        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isActive
+          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+          : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
+          }`}
       >
         {isActive ? 'Faol' : 'Nofaol'}
       </span>
@@ -842,11 +841,10 @@ export default function MenuAdmin() {
       {/* ── Notification Alert ── */}
       {notification.show && (
         <div
-          className={`fixed top-5 right-5 z-[80] max-w-md p-4 rounded-xl text-sm font-semibold flex items-center gap-3 shadow-xl transition-all ${
-            notification.type === 'error'
-              ? 'bg-red-600 text-white'
-              : 'bg-emerald-600 text-white'
-          }`}
+          className={`fixed top-5 right-5 z-[80] max-w-md p-4 rounded-xl text-sm font-semibold flex items-center gap-3 shadow-xl transition-all ${notification.type === 'error'
+            ? 'bg-red-600 text-white'
+            : 'bg-emerald-600 text-white'
+            }`}
         >
           {notification.type === 'error' ? (
             <AlertCircle className="w-5 h-5 shrink-0" />
@@ -928,20 +926,18 @@ export default function MenuAdmin() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-[#0eb99c] text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-              }`}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${isActive
+                ? 'bg-[#0eb99c] text-white shadow-sm'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+                }`}
             >
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
-                  isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                }`}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${isActive
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
               >
                 {tab.count}
               </span>
@@ -1643,11 +1639,10 @@ export default function MenuAdmin() {
                     key={l.code}
                     type="button"
                     onClick={() => setFormLang(l.code)}
-                    className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      formLang === l.code
-                        ? 'bg-white dark:bg-slate-800 text-[#0eb99c] shadow-xs'
-                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
-                    }`}
+                    className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer ${formLang === l.code
+                      ? 'bg-white dark:bg-slate-800 text-[#0eb99c] shadow-xs'
+                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                      }`}
                   >
                     <Globe className="w-3.5 h-3.5" />
                     <span>{l.label}</span>
@@ -1675,8 +1670,8 @@ export default function MenuAdmin() {
                             slug: editMode
                               ? prev.slug
                               : prev.slug === slugify(prev.nameUz) || !prev.slug
-                              ? slugify(nameUz)
-                              : prev.slug
+                                ? slugify(nameUz)
+                                : prev.slug
                           }));
                         }}
                         placeholder="Masalan: Xalqaro hamkorlik"
@@ -1777,8 +1772,8 @@ export default function MenuAdmin() {
                             slug: editMode
                               ? prev.slug
                               : prev.slug === slugify(prev.nameUz) || !prev.slug
-                              ? slugify(nameUz)
-                              : prev.slug
+                                ? slugify(nameUz)
+                                : prev.slug
                           }));
                         }}
                         placeholder="Masalan: Ilmiy va innovatsion faoliyat"
@@ -1887,8 +1882,8 @@ export default function MenuAdmin() {
                             slug: editMode
                               ? prev.slug
                               : prev.slug === slugify(prev.nameUz) || !prev.slug
-                              ? slugify(nameUz)
-                              : prev.slug
+                                ? slugify(nameUz)
+                                : prev.slug
                           }));
                         }}
                         placeholder="Masalan: UrDPI ilmiy jurnallari"

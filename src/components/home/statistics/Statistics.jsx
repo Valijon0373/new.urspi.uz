@@ -75,7 +75,7 @@ export default function Statistics() {
       if (e + a > 0) return e + a;
       if (jamiObj.Jami || jamiObj.jami) return Number(jamiObj.Jami || jamiObj.jami);
     }
-    return 8317; // fallback
+    return 10003; // fallback
   }, [jamiObj]);
 
   const totalMale = jamiObj ? Number(jamiObj.Erkak || jamiObj.erkak || 0) : null;

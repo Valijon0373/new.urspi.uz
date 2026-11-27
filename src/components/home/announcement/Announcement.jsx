@@ -52,7 +52,7 @@ export default function Announcement() {
                         image: getFileUrl(item.imageLink || item.image) || urspiImage
                     };
                 });
-                setAnnouncementsList(formatted.slice(0, 5));
+                setAnnouncementsList(formatted.slice(0, 8));
                 setLoading(false);
             }
         };

@@ -16,7 +16,8 @@ import {
   BookType,
   Pencil,
   Landmark,
-  BookMarked
+  BookMarked,
+  Briefcase
 } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -38,7 +39,7 @@ const timelineData = [
   },
   {
     year: '2025',
-    text: "Jami 8317 nafar talabaga ega zamonaviy oliy ta'lim muassasasiga aylandi."
+    text: "Jami 10003 nafar talabaga ega zamonaviy oliy ta'lim muassasasiga aylandi."
   }
 ];
 
@@ -46,16 +47,17 @@ const timelineData = [
 const topStats = [
   { value: '5', label: 'Fakultet', icon: Building, color: 'text-blue-500' },
   { value: '15', label: 'Kafedra', icon: Layers, color: 'text-emerald-500' },
-  { value: '8317', label: 'Talaba', icon: Users, color: 'text-purple-600' },
-  { value: '19', label: "Bakalavriat\nyönalişlari", icon: BookOpen, color: 'text-orange-500' },
-  { value: '11', label: 'Magistratura\nmutaxassisliklari', icon: GraduationCap, color: 'text-teal-500' }
+  { value: '10003', label: 'Talaba', icon: Users, color: 'text-purple-600' },
+  { value: '21', label: "Bakalavriat\nyönalişlari", icon: BookOpen, color: 'text-orange-500' },
+  { value: '16', label: 'Magistratura\nmutaxassisliklari', icon: GraduationCap, color: 'text-teal-500' }
 ];
 
 const studentStats = [
-  { value: '5 164', label: "Kunduzgi ta'lim", icon: UsersRound, color: 'text-blue-600', bg: 'bg-blue-50/50' },
-  { value: '2 193', label: "Sirtqi ta'lim", icon: BookCopy, color: 'text-emerald-600', bg: 'bg-emerald-50/50' },
-  { value: '202', label: 'Ikkinçi oliy\nmutaxassislik', icon: UserPlus, color: 'text-orange-500', bg: 'bg-orange-50/50' },
-  { value: '357', label: 'Magistratura', icon: GraduationCap, color: 'text-purple-600', bg: 'bg-purple-50/50' }
+  { value: '5 908', label: "Kunduzgi ta'lim", icon: UsersRound, color: 'text-blue-600', bg: 'bg-blue-50/50' },
+  { value: '2 426', label: "Sirtqi ta'lim", icon: BookCopy, color: 'text-emerald-600', bg: 'bg-emerald-50/50' },
+  { value: '701', label: "Kechki ta'lim", icon: UserPlus, color: 'text-orange-500', bg: 'bg-orange-50/50' },
+  { value: '504', label: "Dual ta'lim", icon: Briefcase, color: 'text-teal-600', bg: 'bg-teal-50/50' },
+  { value: '428', label: 'Magistratura', icon: GraduationCap, color: 'text-purple-600', bg: 'bg-purple-50/50' }
 ];
 
 // ==== izoh: FacultiesGrid ma'lumotlari ====
@@ -134,10 +136,11 @@ const faculties = [
 
 // ==== izoh: DirectionsTab ma'lumotlari ====
 const pieData = [
-  { name: "Kunduzgi ta'lim", value: 5164, color: '#0052cc', percent: '62%' },
-  { name: "Sirtqi ta'lim", value: 2193, color: '#10b981', percent: '26%' },
-  { name: "Ikkinçi oliy mutaxassislik", value: 202, color: '#f97316', percent: '2%' },
-  { name: "Magistratura", value: 357, color: '#8b5cf6', percent: '10%' },
+  { name: "Kunduzgi ta'lim", value: 5908, color: '#0052cc', percent: '59%' },
+  { name: "Sirtqi ta'lim", value: 2426, color: '#10b981', percent: '24%' },
+  { name: "Kechki ta'lim", value: 701, color: '#f97316', percent: '7%' },
+  { name: "Dual ta'lim", value: 504, color: '#14b8a6', percent: '5%' },
+  { name: "Magistratura", value: 428, color: '#8b5cf6', percent: '4%' },
 ];
 
 const directions = {
@@ -207,9 +210,9 @@ export default function InfographicPage() {
   const [activeTab, setActiveTab] = useState('kunduzgi');
 
   const tabs = [
-    { id: 'kunduzgi', label: "Kunduzgi ta'lim (19)" },
+    { id: 'kunduzgi', label: "Kunduzgi ta'lim (21)" },
     { id: 'sirtqi', label: "Sirtqi ta'lim (9)" },
-    { id: 'magistratura', label: "Magistratura (11)" }
+    { id: 'magistratura', label: "Magistratura (19)" }
   ];
 
   const currentList = directions[activeTab] || [];
@@ -275,9 +278,9 @@ export default function InfographicPage() {
 
               <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
                 <div className="border-b border-slate-100 px-6 py-4">
-                  <h2 className="text-lg font-bold text-slate-800">Talabalar soni <span className="text-sm font-normal text-slate-500">(2025-2026 öquv yili)</span></h2>
+                  <h2 className="text-lg font-bold text-slate-800">Talabalar soni <span className="text-sm font-normal text-slate-500">(2026-2027 öquv yili)</span></h2>
                 </div>
-                <div className="p-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                   {studentStats.map((stat, idx) => (
                     <div key={idx} className={`${stat.bg} rounded-xl p-5 flex flex-col items-center text-center border border-slate-100/50`}>
                       <stat.icon className={`w-8 h-8 mb-3 ${stat.color}`} />
@@ -287,7 +290,7 @@ export default function InfographicPage() {
                   ))}
                 </div>
                 <div className="bg-slate-50 border-t border-slate-100 py-3 text-center">
-                  <p className="font-bold text-slate-800 text-sm">Jami: 8 317 nafar talaba</p>
+                  <p className="font-bold text-slate-800 text-sm">Jami: 10 003 nafar talaba</p>
                 </div>
               </div>
             </div>
@@ -419,7 +422,7 @@ export default function InfographicPage() {
         {/* ==== izoh: MastersGrid qismi ==== */}
         <div className="mt-10">
           <div className="w-full">
-            <h2 className="text-2xl font-bold text-slate-800 mb-4">Magistratura mutaxassisliklari (11)</h2>
+            <h2 className="text-2xl font-bold text-slate-800 mb-4">Magistratura mutaxassisliklari (16)</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {mastersData.map((item, index) => (
                 <div key={index} className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 flex items-start gap-3 hover:shadow-md transition-shadow">
