@@ -17,7 +17,7 @@ import FacultyDetailPage from './pages/institute/FacultyDetailPage'
 import CentersPage from './pages/institute/CentersPage'
 import CenterStaffPage from './pages/institute/CenterStaffPage'
 import EmployeeProfilePage from './pages/institute/EmployeeProfilePage'
-import RegulatoryDocumentsPage from './pages/institute/RegulatoryDocumentsPage'
+// import RegulatoryDocumentsPage from './pages/institute/RegulatoryDocumentsPage'
 import GreenInstitute from './pages/green-institute/GreenInstitute'
 import InfographicPage from './pages/institute/InfographicPage'
 import DormitoryPage from './pages/students/DormitoryPage'
@@ -164,7 +164,7 @@ function App() {
           </div>
         } />
 
-        {/* Meyoriy hujjatlar sahifasi */}
+        {/* Meyoriy hujjatlar sahifasi (vaqtincha o'chirilgan)
         <Route path="/regulatory-documents" element={
           <div className="flex flex-col min-h-screen">
             <Navbar />
@@ -172,6 +172,7 @@ function App() {
             <Footer />
           </div>
         } />
+        */}
 
         {/* Xodim profili sahifasi */}
         <Route path="/employee/:id" element={

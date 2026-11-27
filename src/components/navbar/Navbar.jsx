@@ -66,7 +66,6 @@ const leftStaticNavLinks = [
       { labelKey: 'navbar.links.faculties', href: '/faculties' },
       { labelKey: 'navbar.links.departments', href: '/departments' },
       { labelKey: 'navbar.links.centers', href: '/centers' },
-      { labelKey: 'navbar.links.docs', href: '/regulatory-documents' },
     ],
   },
 ]
