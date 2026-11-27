@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ChevronRight, ChevronLeft, Eye, ExternalLink, Calendar,
   Search, BookOpen, FileText, ArrowRight, RefreshCw, AlertCircle,
-  Download, FileCheck
+  FileCheck
 } from 'lucide-react';
 import { menuLandingAPI, getFileUrl, onMenuHierarchyChange } from '../../api';
 
@@ -32,6 +32,38 @@ export default function SubCategoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const currentLang = (i18n.language || 'uz').split('-')[0].toLowerCase();
+
+  const uiText = useMemo(() => {
+    if (currentLang === 'ru') {
+      return {
+        view: 'Смотреть',
+        openFile: 'Открыть файл',
+        readMore: 'Подробнее',
+        attachedFile: 'Прикрепленный файл',
+      };
+    }
+    if (currentLang === 'en') {
+      return {
+        view: 'View',
+        openFile: 'Open file',
+        readMore: 'Read more',
+        attachedFile: 'Attached file',
+      };
+    }
+    return {
+      view: "Ko'rish",
+      openFile: 'Faylni ochish',
+      readMore: "Batafsil ko'rish",
+      attachedFile: 'Biriktirilgan fayl',
+    };
+  }, [currentLang]);
+
+  const openInfoFile = (fileLink) => {
+    const url = fileLink ? getFileUrl(fileLink) : '';
+    if (url) {
+      window.open(url, '_blank', 'noopener');
+    }
+  };
 
   const fetchInfos = async () => {
     if (!id) return;
@@ -277,6 +309,7 @@ export default function SubCategoryPage() {
                         {filteredInfos.length > 0 ? (
                           filteredInfos.map((info, idx) => {
                             const rowNumber = page * data.size + idx + 1;
+                            const fileUrl = info.fileLink ? getFileUrl(info.fileLink) : '';
                             return (
                               <tr
                                 key={info.id || idx}
@@ -289,31 +322,31 @@ export default function SubCategoryPage() {
 
                                 {/* Sahifa nomi / Title */}
                                 <td className="py-4 px-6">
-                                  <Link
-                                    to={`/infos/${info.id}`}
-                                    className="font-semibold text-slate-800 group-hover:text-[#0c1f4a] transition line-clamp-2 block"
-                                  >
-                                    {info.title || 'Nomsiz yozuv'}
-                                  </Link>
+                                  {fileUrl ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => openInfoFile(info.fileLink)}
+                                      className="text-left font-semibold text-slate-800 group-hover:text-[#0c1f4a] transition line-clamp-2 block cursor-pointer"
+                                    >
+                                      {info.title || 'Nomsiz yozuv'}
+                                    </button>
+                                  ) : (
+                                    <Link
+                                      to={`/infos/${info.id}`}
+                                      className="font-semibold text-slate-800 group-hover:text-[#0c1f4a] transition line-clamp-2 block"
+                                    >
+                                      {info.title || 'Nomsiz yozuv'}
+                                    </Link>
+                                  )}
                                   {info.content && (
                                     <p className="text-xs text-slate-500 mt-1 line-clamp-1">
                                       {info.content}
                                     </p>
                                   )}
-                                  {info.fileLink && (
-                                    <div className="mt-2 flex items-center gap-2">
-                                      <a
-                                        href={getFileUrl(info.fileLink)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        download
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition"
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                        <span className="truncate max-w-[240px]">{info.fileName || "Biriktirilgan fayl"}</span>
-                                        <Download className="w-3 h-3 text-emerald-600" />
-                                      </a>
+                                  {fileUrl && (
+                                    <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                      <FileCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                                      <span className="truncate max-w-[220px]">{info.fileName || uiText.attachedFile}</span>
                                     </div>
                                   )}
                                 </td>
@@ -323,27 +356,26 @@ export default function SubCategoryPage() {
                                   {formatDate(info.createdAt || info.publishedAt)}
                                 </td>
 
-                                {/* Köriş Action */}
+                                {/* Ko'rish Action */}
                                 <td className="py-4 px-6 text-center">
                                   <div className="flex items-center justify-center gap-1.5">
-                                    <Link
-                                      to={`/infos/${info.id}`}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c1f4a] text-white text-xs font-semibold hover:bg-[#0a183d] transition shadow-sm hover:shadow"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                      <span>Köriş</span>
-                                    </Link>
-                                    {info.fileLink && (
-                                      <a
-                                        href={getFileUrl(info.fileLink)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        download
-                                        title="Faylni yuklab oliş"
-                                        className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"
+                                    {fileUrl ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openInfoFile(info.fileLink)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c1f4a] text-white text-xs font-semibold hover:bg-[#0a183d] transition shadow-sm hover:shadow cursor-pointer"
                                       >
-                                        <Download className="w-4 h-4" />
-                                      </a>
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span>{uiText.view}</span>
+                                      </button>
+                                    ) : (
+                                      <Link
+                                        to={`/infos/${info.id}`}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c1f4a] text-white text-xs font-semibold hover:bg-[#0a183d] transition shadow-sm hover:shadow"
+                                      >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span>{uiText.view}</span>
+                                      </Link>
                                     )}
                                   </div>
                                 </td>
@@ -415,6 +447,7 @@ export default function SubCategoryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {filteredInfos.map((info) => {
                       const photoUrl = info.photoLink ? getFileUrl(info.photoLink) : null;
+                      const fileUrl = info.fileLink ? getFileUrl(info.fileLink) : '';
                       return (
                         <div
                           key={info.id}
@@ -452,30 +485,24 @@ export default function SubCategoryPage() {
                               </p>
                             )}
 
-                            {info.fileLink && (
-                              <a
-                                href={getFileUrl(info.fileLink)}
-                                target="_blank"
-                                rel="noreferrer"
-                                download
-                                className="mb-3 inline-flex items-center justify-between px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition"
-                              >
-                                <div className="flex items-center gap-1.5 truncate mr-2">
-                                  <FileCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                  <span className="truncate">{info.fileName || "Faylni yuklab oliş"}</span>
-                                </div>
-                                <Download className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              </a>
-                            )}
-
-                            <div className="pt-3 border-t border-slate-100 mt-auto flex items-center justify-between">
+                            <div className="pt-3 border-t border-slate-100 mt-auto flex flex-wrap items-center gap-2">
                               <Link
                                 to={`/infos/${info.id}`}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0c1f4a] text-white text-xs font-semibold hover:bg-[#0a183d] transition shadow-sm w-full justify-center"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0c1f4a] text-white text-xs font-semibold hover:bg-[#0a183d] transition shadow-sm flex-1 justify-center"
                               >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Batafsil köriş</span>
+                                <Eye className="w-3.5 h-3.5 shrink-0" />
+                                <span>{uiText.readMore}</span>
                               </Link>
+                              {fileUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => openInfoFile(info.fileLink)}
+                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex-1 cursor-pointer"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{uiText.openFile}</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>

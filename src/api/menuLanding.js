@@ -39,7 +39,7 @@ export const menuLandingAPI = {
    */
   getMenus: async (lang = 'uz') => {
     const l = normalizeLang(lang);
-    const res = await request(`/api/landing/menus?lang=${l}`);
+    const res = await request(`/api/landing/menus?lang=${l}`, { skipAuth: true });
     return sortByOrder(unwrapList(res));
   },
 
@@ -56,7 +56,7 @@ export const menuLandingAPI = {
    */
   getCategories: async (menuId, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const res = await request(`/api/landing/menus/${encodeURIComponent(menuId)}/categories?lang=${l}`);
+    const res = await request(`/api/landing/menus/${encodeURIComponent(menuId)}/categories?lang=${l}`, { skipAuth: true });
     return sortByOrder(unwrapList(res));
   },
 
@@ -83,7 +83,7 @@ export const menuLandingAPI = {
    */
   getSubCategories: async (categoryId, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const res = await request(`/api/landing/categories/${encodeURIComponent(categoryId)}/subcategories?lang=${l}`);
+    const res = await request(`/api/landing/categories/${encodeURIComponent(categoryId)}/subcategories?lang=${l}`, { skipAuth: true });
     return sortByOrder(unwrapList(res));
   },
 
@@ -92,7 +92,7 @@ export const menuLandingAPI = {
    */
   getSubCategoryById: async (id, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const res = await request(`/api/landing/subcategories/${encodeURIComponent(id)}?lang=${l}`);
+    const res = await request(`/api/landing/subcategories/${encodeURIComponent(id)}?lang=${l}`, { skipAuth: true });
     return unwrapData(res) || null;
   },
 
@@ -159,7 +159,8 @@ export const menuLandingAPI = {
   getSubCategoryInfos: async (subCategoryId, { page = 0, size = 20, lang = 'uz' } = {}) => {
     const l = normalizeLang(lang);
     const res = await request(
-      `/api/landing/subcategories/${encodeURIComponent(subCategoryId)}/infos?lang=${l}&page=${page}&size=${size}`
+      `/api/landing/subcategories/${encodeURIComponent(subCategoryId)}/infos?lang=${l}&page=${page}&size=${size}`,
+      { skipAuth: true }
     );
     const data = unwrapData(res) || {};
     const infos = Array.isArray(data.infos) ? data.infos : (Array.isArray(data) ? data : []);
@@ -168,6 +169,7 @@ export const menuLandingAPI = {
       contentType: data.contentType || data.subCategory?.contentType || 'TABLE',
       linkPath: data.linkPath || data.subCategory?.linkPath || null,
       linkTargetType: data.linkTargetType || data.subCategory?.linkTargetType || null,
+      fileLink: data.fileLink || data.subCategory?.fileLink || null,
       tableColumns: data.subCategory?.tableColumns || data.tableColumns || '["№", "Sahifa nomi", "Ko\'rish"]',
       infos,
       totalElements: data.totalElements ?? infos.length,
@@ -182,7 +184,7 @@ export const menuLandingAPI = {
    */
   getInfoDetail: async (id, lang = 'uz') => {
     const l = normalizeLang(lang);
-    const res = await request(`/api/landing/infos/${encodeURIComponent(id)}?lang=${l}`);
+    const res = await request(`/api/landing/infos/${encodeURIComponent(id)}?lang=${l}`, { skipAuth: true });
     const data = unwrapData(res);
     if (!data) return null;
     return {
@@ -191,7 +193,7 @@ export const menuLandingAPI = {
       title: data.title || '',
       content: data.content || null,
       photoLink: data.photoLink || null,
-      fileLink: data.fileLink || data.file || null,
+      fileLink: data.fileLink || null,
       fileName: data.fileName || null,
       publishedAt: data.publishedAt || null,
       createdAt: data.createdAt || null,
@@ -209,7 +211,7 @@ export const menuLandingAPI = {
     if (year !== undefined && year !== null && String(year).trim() !== '') {
       url += `&year=${encodeURIComponent(year)}`;
     }
-    const res = await request(url);
+    const res = await request(url, { skipAuth: true });
     const data = unwrapData(res) || {};
     const content = Array.isArray(data.content) ? data.content : (Array.isArray(data) ? data : []);
     return {

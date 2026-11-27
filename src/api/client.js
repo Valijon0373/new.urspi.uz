@@ -2,7 +2,7 @@
  * Central API Client and Token Helpers
  */
 
-export const BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+export const BASE_URL = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 export const getAuthToken = () => localStorage.getItem('urspi_access_token') || '';
 export const getRefreshToken = () => localStorage.getItem('urspi_refresh_token') || '';
@@ -123,7 +123,7 @@ export async function request(endpoint, options = {}) {
         const token = getAuthToken();
         const headers = options.headers ? { ...options.headers } : {};
 
-        if (token) {
+        if (token && !options.skipAuth) {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
