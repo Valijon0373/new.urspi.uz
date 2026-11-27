@@ -189,7 +189,7 @@ export default function Statistics() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 min-h-[340px]">
           {/* Left Column */}
           <div className="flex flex-col gap-6 lg:col-span-1">
-            <StatCard title={t('home.statistics.directions')} value="50" Icon={FaBookOpenReader} />
+            <StatCard title={t('home.statistics.directions')} value="21" Icon={FaBookOpenReader} />
             <StatCard
               title={t('home.statistics.students')}
               value={totalStudentsCount}
@@ -219,8 +219,8 @@ export default function Statistics() {
 
           {/* Right Column */}
           <div className="flex flex-col gap-6 lg:col-span-1">
-            <StatCard title={t('home.statistics.professors')} value="325" Icon={PiStudentFill} />
-            <StatCard title={t('home.statistics.science_potential')} value="67.6%" Icon={Briefcase} />
+            <StatCard title={t('home.statistics.professors')} value="397" Icon={PiStudentFill} />
+            <StatCard title={t('home.statistics.science_potential')} value="43.5%" Icon={Briefcase} />
           </div>
         </div>
 
