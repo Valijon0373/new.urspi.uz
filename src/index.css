@@ -67,6 +67,39 @@ html.theme-high-contrast {
   }
 }
 
+@keyframes structure-line-y {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes structure-line-x {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes structure-node-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @layer utilities {
   .animate-fade-in-up {
     animation: fade-in-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -81,6 +114,27 @@ html.theme-high-contrast {
 
   .animate-marquee:hover {
     animation-play-state: paused;
+  }
+
+  .animate-structure-line-y {
+    transform-origin: top center;
+    animation: structure-line-y 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-structure-line-x {
+    animation: structure-line-x 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-structure-node-in {
+    animation: structure-node-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-structure-line-y,
+  .animate-structure-line-x,
+  .animate-structure-node-in {
+    animation: none !important;
   }
 }
 

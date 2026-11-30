@@ -62,6 +62,7 @@ const leftStaticNavLinks = [
     dropdown: [
       { labelKey: 'navbar.links.history', href: '/infographic' },
       { labelKey: 'navbar.links.charter', href: '#' },
+      { labelKey: 'navbar.links.institute_structure', href: '/structure' },
       { labelKey: 'navbar.links.leadership', href: '/leadership' },
       { labelKey: 'navbar.links.faculties', href: '/faculties' },
       { labelKey: 'navbar.links.departments', href: '/departments' },

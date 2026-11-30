@@ -7,6 +7,7 @@ import { facultiesAPI, departmentsAPI, localizedField } from '../../api'
 const getSidebarLinks = (t) => [
   { name: t('navbar.links.history'), path: '/infographic' },
   { name: t('navbar.links.charter'), path: '#' },
+  { name: t('navbar.links.institute_structure'), path: '/structure' },
   { name: t('navbar.links.leadership'), path: '/leadership' },
   { name: t('navbar.links.faculties'), path: '/faculties' },
   { name: t('navbar.links.departments'), path: '/departments' },

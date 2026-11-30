@@ -20,6 +20,7 @@ import EmployeeProfilePage from './pages/institute/EmployeeProfilePage'
 // import RegulatoryDocumentsPage from './pages/institute/RegulatoryDocumentsPage'
 import GreenInstitute from './pages/green-institute/GreenInstitute'
 import InfographicPage from './pages/institute/InfographicPage'
+import StructurePage from './pages/institute/StructurePage'
 import DormitoryPage from './pages/students/DormitoryPage'
 import AntiCorruptionPage from './pages/institute/AntiCorruptionPage'
 import AiAgent from './components/home/ai-agent/AiAgent'
@@ -258,6 +259,15 @@ function App() {
           <div className="flex flex-col min-h-screen">
             <Navbar />
             <InfographicPage />
+            <Footer />
+          </div>
+        } />
+
+        {/* Institut tuzilmasi sahifasi */}
+        <Route path="/structure" element={
+          <div className="flex flex-col min-h-screen">
+            <Navbar />
+            <StructurePage />
             <Footer />
           </div>
         } />
