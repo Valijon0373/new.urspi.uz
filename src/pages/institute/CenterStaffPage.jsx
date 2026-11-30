@@ -228,6 +228,96 @@ export default function CenterStaffPage() {
     return () => { isMounted = false; };
   }, [id, lang]);
 
+  const normalizeCyrLat = (text) =>
+    String(text || '')
+      .toLowerCase()
+      .replace(/ş/g, 'sh')
+      .replace(/ç/g, 'ch')
+      .replace(/ğ/g, 'g')
+      .replace(/ö/g, 'o')
+      .replace(/[''`ʼ‘’ʻ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const getNormalizedNameText = (member) => {
+    const raw = member?.raw || {};
+    const parts = [
+      member?.name,
+      raw.fullNameUz,
+      raw.fullNameRu,
+      raw.fullNameEn,
+      raw.fullName,
+    ].filter(Boolean).join(' ');
+    return normalizeCyrLat(parts);
+  };
+
+  const getNormalizedPositionText = (member) => {
+    const raw = member?.raw || {};
+    const posObj = raw.position && typeof raw.position === 'object' ? raw.position : {};
+    const parts = [
+      member?.position,
+      raw.positionTitleUz,
+      raw.positionTitleRu,
+      raw.positionTitleEn,
+      raw.positionTitle,
+      typeof raw.position === 'string' ? raw.position : '',
+      posObj.nameUz,
+      posObj.nameRu,
+      posObj.nameEn,
+      posObj.name,
+      posObj.titleUz,
+      posObj.title,
+    ].filter(Boolean).join(' ');
+
+    return normalizeCyrLat(parts);
+  };
+
+  const getStaffRank = (member) => {
+    const posStr = getNormalizedPositionText(member);
+    const nameStr = getNormalizedNameText(member);
+    if (!posStr && !nameStr) return 99;
+
+    const isDeputy = /orinbosar|zamestit|заместител|deputy|\bvice\b/i.test(posStr);
+
+    // 1. Markaz boshlig'i / direktori / rahbari
+    if (
+      !isDeputy &&
+      /(markaz\s+(boshli|mudir|rahbar|direktor)|марказ\s+(бошли|мудир|раҳбар|рахбар|директор)|direktor|director|head of (the )?center|center head|начальник центра|директор|руководитель центра)/i.test(posStr)
+    ) {
+      return 1;
+    }
+
+    // 1.2. Matsapayev Odilbek Baxtiyor o'g'li — yuqoridagi asosiy bo'lim boshlig'i
+    if (/(matsapa(?:y)?ev\s+odilbek|матсапаев\s+одилбек)/i.test(nameStr)) {
+      return 1.2;
+    }
+
+    // 1.5. Ismailov Umrbek Ravshanovich — bo'lim xodimlari orasida 1-o'rinda
+    if (/(ism[ao]ilov\s+umrbek|исм[ао]илов\s+умрбек)/i.test(nameStr)) {
+      return 1.5;
+    }
+
+    // 2. Bo'lim boshlig'i / mudiri / rahbari
+    if (
+      !isDeputy &&
+      /(boshli[qg]|бошли|bolim\s+mudir|mudir|rahbar|раҳбар|рахбар|head of|department head|section head|начальник|заведующ|руководитель|мудир)/i.test(posStr)
+    ) {
+      return 2;
+    }
+
+    // 3. O'rinbosar
+    if (isDeputy) {
+      return 3;
+    }
+
+    return 10;
+  };
+
+  const sortedStaffList = staffList
+    .map((member, index) => ({ member, index, rank: getStaffRank(member) }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.index - b.index))
+    .map(item => item.member);
+
   // Determine Head of Center
   let headMember = null;
 
@@ -241,21 +331,13 @@ export default function CenterStaffPage() {
       img: getFileUrl(centerData.headPhoto) || menImg,
       receptionHours: centerData.receptionHours || "09:00 - 17:00"
     };
-  } else {
-    // Search in staffList for head / boss title
-    const foundHead = staffList.find(e => {
-      const posStr = String(e.position || e.raw?.positionTitleUz || '').toLowerCase();
-      return /boshliq|boshlig|boshlig'i|boşliq|boşlig|boşliği|rahbar|head|dir|direktor|мудир|начальник/i.test(posStr);
-    }) || (staffList.length > 0 ? staffList[0] : null);
-
-    if (foundHead) {
-      headMember = foundHead;
-    }
+  } else if (sortedStaffList.length > 0) {
+    headMember = sortedStaffList[0];
   }
 
   const otherStaffList = headMember
-    ? staffList.filter(e => String(e.id) !== String(headMember.id))
-    : staffList;
+    ? sortedStaffList.filter(e => String(e.id) !== String(headMember.id))
+    : sortedStaffList;
 
   const centerTitle = centerData?.title || "Markaz / Bölim";
   const centerDesc = centerData?.description || "";
