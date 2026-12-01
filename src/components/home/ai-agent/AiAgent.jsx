@@ -1,6 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { MessageSquare, X, Send, Bot, User, Loader2 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import santaHatImg from '../../../assets/images/santa-hat.png';
+import {
+    getCachedSeason,
+    normalizeSeason,
+    SEASON_STORAGE_KEY,
+} from '../../../api/settings';
 
 const QA_KNOWLEDGE_BASE = [
     {
@@ -36,68 +42,27 @@ const QA_KNOWLEDGE_BASE = [
     }
 ];
 
-export default function AiAgent() {
-    const navigate = useNavigate();
-    const location = useLocation();
+function RobotIcon({ showSantaHat = false }) {
+    const rawId = useId();
+    const uid = rawId.replace(/:/g, '');
+    const bodyGradId = `bodyGrad-${uid}`;
+    const faceGradId = `faceGrad-${uid}`;
 
-    // Hide the AI agent on dashboard or admin pages
-    if (location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/admin')) {
-        return null;
-    }
-
-    const [isOpen, setIsOpen] = useState(false);
-    const [messages, setMessages] = useState([
-        { id: 1, text: "Assalomu alaykum! \n\nMen Urganç davlat pedagogika instituti saytining sun'iy intellekt yordamçisiman. \n\nSizga qanday yordam bera olaman?", isBot: true }
-    ]);
-    const [inputValue, setInputValue] = useState('');
-    const [isTyping, setIsTyping] = useState(false);
-    const messagesEndRef = useRef(null);
-
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    };
-
-    useEffect(() => {
-        scrollToBottom();
-    }, [messages, isTyping]);
-
-    const handleSendMessage = (e) => {
-        e.preventDefault();
-        if (!inputValue.trim()) return;
-
-        const newUserMessage = { id: Date.now(), text: inputValue, isBot: false };
-        setMessages(prev => [...prev, newUserMessage]);
-        setInputValue('');
-        setIsTyping(true);
-
-        // Simulate RAG / AI processing delay
-        setTimeout(() => {
-            let botResponse = "Keçirasiz, ma'lumotlar bazasidan bu savolga aniq javob topa olmadim. Iltimos, savolingizni aniqroq yozing yoki sayt menyularidan qidiring.";
-            let botAction = null;
-
-            const lowerInput = newUserMessage.text.toLowerCase();
-
-            for (const qa of QA_KNOWLEDGE_BASE) {
-                if (qa.keywords.some(kw => lowerInput.includes(kw))) {
-                    botResponse = qa.answer;
-                    if (qa.action) botAction = qa.action;
-                    break;
-                }
-            }
-
-            setMessages(prev => [...prev, { id: Date.now() + 1, text: botResponse, action: botAction, isBot: true }]);
-            setIsTyping(false);
-        }, 1200);
-    };
-
-    const RobotIcon = () => (
-        <svg width="65" height="65" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-lg">
+    return (
+        <svg
+            width="65"
+            height="65"
+            viewBox="0 0 100 100"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="drop-shadow-lg overflow-visible"
+        >
             <defs>
-                <linearGradient id="bodyGrad" x1="50" y1="0" x2="50" y2="100" gradientUnits="userSpaceOnUse">
+                <linearGradient id={bodyGradId} x1="50" y1="0" x2="50" y2="100" gradientUnits="userSpaceOnUse">
                     <stop stopColor="#ffffff" />
                     <stop offset="1" stopColor="#e2e8f0" />
                 </linearGradient>
-                <linearGradient id="faceGrad" x1="50" y1="20" x2="50" y2="80" gradientUnits="userSpaceOnUse">
+                <linearGradient id={faceGradId} x1="50" y1="20" x2="50" y2="80" gradientUnits="userSpaceOnUse">
                     <stop stopColor="#1e293b" />
                     <stop offset="1" stopColor="#020617" />
                 </linearGradient>
@@ -129,10 +94,10 @@ export default function AiAgent() {
                 <rect x="75" y="35" width="20" height="30" rx="8" fill="#94a3b8" />
 
                 {/* Head */}
-                <rect x="12" y="15" width="76" height="65" rx="32" fill="url(#bodyGrad)" filter="drop-shadow(0 8px 10px rgba(0,0,0,0.15))" />
+                <rect x="12" y="15" width="76" height="65" rx="32" fill={`url(#${bodyGradId})`} filter="drop-shadow(0 8px 10px rgba(0,0,0,0.15))" />
 
                 {/* Face */}
-                <rect x="20" y="24" width="60" height="46" rx="20" fill="url(#faceGrad)" />
+                <rect x="20" y="24" width="60" height="46" rx="20" fill={`url(#${faceGradId})`} />
 
                 <g className="eyes-animate">
                     <path d="M 32 42 Q 37 32 42 42" stroke="#4ade80" strokeWidth="6" strokeLinecap="round" fill="none" style={{ filter: 'drop-shadow(0 0 6px rgba(74,222,128,0.8))' }} />
@@ -140,9 +105,108 @@ export default function AiAgent() {
                 </g>
 
                 <path d="M 45 55 Q 50 62 55 55" stroke="#4ade80" strokeWidth="4" strokeLinecap="round" fill="none" style={{ filter: 'drop-shadow(0 0 4px rgba(74,222,128,0.8))' }} />
+
+                {/* Winter Santa Hat */}
+                {showSantaHat && (
+                    <image
+                        href={santaHatImg}
+                        x="13"
+                        y="-27"
+                        width="92"
+                        height="68.5"
+                        preserveAspectRatio="xMidYMid meet"
+                        transform="rotate(4 59 7.25)"
+                        style={{
+                            filter: 'drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25))',
+                            pointerEvents: 'none',
+                        }}
+                    />
+                )}
             </g>
         </svg>
     );
+}
+
+export default function AiAgent() {
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    const [activeSeason, setActiveSeason] = useState(() => getCachedSeason());
+    const [isOpen, setIsOpen] = useState(false);
+    const [messages, setMessages] = useState([
+        { id: 1, text: "Assalomu alaykum! \n\nMen Urganç davlat pedagogika instituti saytining sun'iy intellekt yordamçisiman. \n\nSizga qanday yordam bera olaman?", isBot: true }
+    ]);
+    const [inputValue, setInputValue] = useState('');
+    const [isTyping, setIsTyping] = useState(false);
+    const messagesEndRef = useRef(null);
+
+    useEffect(() => {
+        const handleSeasonChange = (event) => {
+            if (event?.detail && 'season' in event.detail) {
+                setActiveSeason(normalizeSeason(event.detail.season));
+            } else {
+                setActiveSeason(getCachedSeason());
+            }
+        };
+
+        const handleStorageChange = (event) => {
+            if (!event.key || event.key === SEASON_STORAGE_KEY) {
+                setActiveSeason(getCachedSeason());
+            }
+        };
+
+        window.addEventListener('season-change', handleSeasonChange);
+        window.addEventListener('storage', handleStorageChange);
+
+        return () => {
+            window.removeEventListener('season-change', handleSeasonChange);
+            window.removeEventListener('storage', handleStorageChange);
+        };
+    }, []);
+
+    const scrollToBottom = () => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    };
+
+    useEffect(() => {
+        scrollToBottom();
+    }, [messages, isTyping]);
+
+    // Hide the AI agent on dashboard or admin pages
+    if (location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/admin')) {
+        return null;
+    }
+
+    const isWinter = activeSeason === 'qish';
+
+    const handleSendMessage = (e) => {
+        e.preventDefault();
+        if (!inputValue.trim()) return;
+
+        const newUserMessage = { id: Date.now(), text: inputValue, isBot: false };
+        setMessages(prev => [...prev, newUserMessage]);
+        setInputValue('');
+        setIsTyping(true);
+
+        // Simulate RAG / AI processing delay
+        setTimeout(() => {
+            let botResponse = "Keçirasiz, ma'lumotlar bazasidan bu savolga aniq javob topa olmadim. Iltimos, savolingizni aniqroq yozing yoki sayt menyularidan qidiring.";
+            let botAction = null;
+
+            const lowerInput = newUserMessage.text.toLowerCase();
+
+            for (const qa of QA_KNOWLEDGE_BASE) {
+                if (qa.keywords.some(kw => lowerInput.includes(kw))) {
+                    botResponse = qa.answer;
+                    if (qa.action) botAction = qa.action;
+                    break;
+                }
+            }
+
+            setMessages(prev => [...prev, { id: Date.now() + 1, text: botResponse, action: botAction, isBot: true }]);
+            setIsTyping(false);
+        }, 1200);
+    };
 
     return (
         <div className="fixed bottom-6 right-6 z-50">
@@ -159,7 +223,7 @@ export default function AiAgent() {
 
                         <div className="flex items-center gap-3 relative z-10">
                             <div className="bg-white/20 p-2 rounded-full backdrop-blur-md border border-white/20 shadow-inner">
-                                <RobotIcon />
+                                <RobotIcon showSantaHat={isWinter} />
                             </div>
                             <div>
                                 <h3 className="font-semibold text-[15px] tracking-wide">UrSPI AI Agent</h3>
@@ -264,7 +328,7 @@ export default function AiAgent() {
                         <X size={28} />
                     </div>
                 ) : (
-                    <RobotIcon />
+                    <RobotIcon showSantaHat={isWinter} />
                 )}
             </button>
         </div>

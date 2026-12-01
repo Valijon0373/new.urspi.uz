@@ -71,7 +71,7 @@ export default function SeasonEffects() {
         const result = await settingsAPI.getPublicSeason();
         if (!isMounted) return;
         setActiveSeason(result.season);
-        syncSeasonCache(result.season, { dispatch: false });
+        syncSeasonCache(result.season);
       } catch (err) {
         // Fallback to cached localStorage state if backend is unreachable
         console.warn('Failed to fetch global season setting:', err);
