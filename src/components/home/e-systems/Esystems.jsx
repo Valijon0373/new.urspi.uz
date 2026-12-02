@@ -23,7 +23,7 @@ const systems = [
         id: 3,
         titleKey: "home.esystems.email",
         icon: Mail,
-        link: "https://webmail.urspi.uz/webmail/login/"
+        link: "https://mail.urspi.uz/"
     },
     {
         id: 4,
