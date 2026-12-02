@@ -47,7 +47,7 @@ const systems = [
         id: 7,
         titleKey: "home.esystems.moodle",
         icon: RiPinDistanceLine,
-        link: "https://moodle.urspi.uz/"
+        link: "https://lms.urspi.uz/auth/login"
     },
     {
         id: 8,

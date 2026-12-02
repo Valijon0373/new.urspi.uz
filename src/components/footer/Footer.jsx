@@ -84,7 +84,7 @@ export default function Footer() {
                     <a href="https://www.instagram.com/urspi.uz?igsh=b3Bwc2g0YWoxYnZh" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="w-12 h-12 flex items-center justify-center rounded-full border border-white/40 hover:bg-white/10 hover:border-white transition-all text-white">
                         <FiInstagram className="w-5 h-5" />
                     </a>
-                    <a href="https://www.youtube.com/@urspiurspi" target="_blank" rel="noopener noreferrer" aria-label="YouTube" className="w-12 h-12 flex items-center justify-center rounded-full border border-white/40 hover:bg-white/10 hover:border-white transition-all text-white">
+                    <a href="https://www.youtube.com/@urganchdavlatpedagogikains1620" target="_blank" rel="noopener noreferrer" aria-label="YouTube" className="w-12 h-12 flex items-center justify-center rounded-full border border-white/40 hover:bg-white/10 hover:border-white transition-all text-white">
                         <FiYoutube className="w-6 h-6" />
                     </a>
                     <a href="https://www.facebook.com/people/Urganch-Davlat-Pedagogika-Instituti/pfbid0bPNZR2Wy86C9X3wdZFFYaGfzuShapjc1h92dUG1r324CAopcCRSZrKzXCq4ZnEkEl/?mibextid" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="w-12 h-12 flex items-center justify-center rounded-full border border-white/40 hover:bg-white/10 hover:border-white transition-all text-white">

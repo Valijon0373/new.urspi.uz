@@ -316,7 +316,7 @@ function Navbar() {
                 <SocialLink href="https://t.me/UrDPI_UZ" label="Telegram"><BsTelegram className="h-4 w-4" /></SocialLink>
                 <SocialLink href="https://www.instagram.com/urspi.uz?igsh=b3Bwc2g0YWoxYnZh" label="Instagram"><FaInstagram className="h-4 w-4" /></SocialLink>
                 <SocialLink href="https://www.facebook.com/people/Urganch-Davlat-Pedagogika-Instituti/pfbid0bPNZR2Wy86C9X3wdZFFYaGfzuShapjc1h92dUG1r324CAopcCRSZrKzXCq4ZnEkEl/?mibextid" label="Facebook"><FaFacebookF className="h-4 w-4" /></SocialLink>
-                <SocialLink href="https://www.youtube.com/@urspiurspi" label="YouTube"><TfiYoutube className="h-4 w-4" /></SocialLink>
+                <SocialLink href="https://www.youtube.com/@urganchdavlatpedagogikains1620" label="YouTube"><TfiYoutube className="h-4 w-4" /></SocialLink>
               </div>
 
               <div className="relative">
@@ -371,7 +371,7 @@ function Navbar() {
           <a href="https://www.facebook.com/people/Urganch-Davlat-Pedagogika-Instituti/pfbid0bPNZR2Wy86C9X3wdZFFYaGfzuShapjc1h92dUG1r324CAopcCRSZrKzXCq4ZnEkEl/?mibextid" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-lg backdrop-blur-md transition-transform hover:scale-110 bg-blue-600 hover:opacity-90">
             <FaFacebookF className="h-4 w-4" />
           </a>
-          <a href="https://www.youtube.com/@urspiurspi" target="_blank" rel="noopener noreferrer" aria-label="YouTube" className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-lg backdrop-blur-md transition-transform hover:scale-110 bg-red-600 hover:opacity-90">
+          <a href="https://www.youtube.com/@urganchdavlatpedagogikains1620" target="_blank" rel="noopener noreferrer" aria-label="YouTube" className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-lg backdrop-blur-md transition-transform hover:scale-110 bg-red-600 hover:opacity-90">
             <TfiYoutube className="h-4 w-4" />
           </a>
           <button
