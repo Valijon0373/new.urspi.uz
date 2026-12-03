@@ -235,6 +235,17 @@ export const STATIC_SECTIONS = [
         ],
     },
     {
+        id: 'international-cooperation',
+        title: 'Xalqaro hamkorlik',
+        url: 'https://studyin-uzbekistan.uz/universities/122',
+        label: 'Xalqaro hamkorlik sahifasiga ötiş',
+        answer: 'Xalqaro hamkorlik va xorijiy talabalar uçun ma\'lumotlar bilan quyidagi havola orqali tanişişingiz mumkin.',
+        keywords: [
+            'xalqaro hamkorlik', 'xalqaro', 'international cooperation', 'international',
+            'mezhdunarodnoe sotrudnichestvo', 'studyin uzbekistan', 'xorijiy talabalar',
+        ],
+    },
+    {
         id: 'home',
         title: 'Boş sahifa',
         url: '/',
@@ -331,6 +342,18 @@ export function buildDynamicMenuItems(menuTree = [], lang = 'uz') {
 
     for (const menu of menuTree) {
         const menuTitle = menu?.name || getLocalizedField(menu, 'name', lang) || '';
+        const normMenuTitle = normalizeQueryText(menuTitle);
+        const menuSlug = String(menu?.slug || '').toLowerCase().trim();
+        if (
+            menuSlug === 'xalqaro-hamkorlik' ||
+            menuSlug === 'international-cooperation' ||
+            menuSlug === 'international' ||
+            normMenuTitle.includes('xalqaro hamkorlik') ||
+            normMenuTitle.includes('international cooperation') ||
+            normMenuTitle.includes('mezhdunarodnoe sotrudnichestvo')
+        ) {
+            continue;
+        }
         const menuDirectLink = menu?.linkPath && menu.linkPath !== '#' ? String(menu.linkPath).trim() : null;
         const menuUrl = menuDirectLink || (menu?.id ? `/menu/${menu.id}` : null);
 

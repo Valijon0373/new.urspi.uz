@@ -71,7 +71,14 @@ const leftStaticNavLinks = [
   },
 ]
 
+const INTERNATIONAL_COOPERATION_URL = 'https://studyin-uzbekistan.uz/universities/122'
+
 const rightStaticNavLinks = [
+  {
+    labelKey: 'navbar.links.international',
+    href: INTERNATIONAL_COOPERATION_URL,
+    dropdown: null,
+  },
   { labelKey: 'navbar.links.green_uni', href: '/green-institute', dropdown: null },
   {
     labelKey: 'navbar.links.anticorruption',
@@ -84,6 +91,11 @@ const rightStaticNavLinks = [
 const STATIC_MENU_SLUGS = new Set([
   'institut',
   'institute',
+  'xalqaro-hamkorlik',
+  'xalqaro_hamkorlik',
+  'international-cooperation',
+  'international',
+  'mezhdunarodnoe-sotrudnichestvo',
   'yashil-institut',
   'green-institute',
   'korrupsiyaga-qarshi-kurashish',
@@ -91,6 +103,30 @@ const STATIC_MENU_SLUGS = new Set([
   'statistika',
   'statistics',
 ])
+
+const isInternationalCooperationItem = (item) => {
+  if (!item) return false
+  const slug = String(item.slug || '').toLowerCase().trim()
+  if (
+    slug === 'xalqaro-hamkorlik' ||
+    slug === 'xalqaro_hamkorlik' ||
+    slug === 'international-cooperation' ||
+    slug === 'international' ||
+    slug === 'mezhdunarodnoe-sotrudnichestvo'
+  ) {
+    return true
+  }
+  const names = [item.name, item.nameUz, item.nameRu, item.nameEn]
+    .filter(Boolean)
+    .map((v) => String(v).toLowerCase().replace(/\s+/g, ' ').trim())
+  return names.some(
+    (n) =>
+      n.includes('xalqaro hamkorlik') ||
+      n.includes('халқаро ҳамкорлик') ||
+      n.includes('международное сотрудничество') ||
+      n.includes('international cooperation')
+  )
+}
 
 
 function SocialLink({ href, label, children }) {
@@ -176,7 +212,11 @@ function Navbar() {
     })
 
     const apiNavLinks = (Array.isArray(dynamicMenus) ? dynamicMenus : [])
-      .filter((menu) => !STATIC_MENU_SLUGS.has(String(menu?.slug || '').toLowerCase().trim()))
+      .filter(
+        (menu) =>
+          !STATIC_MENU_SLUGS.has(String(menu?.slug || '').toLowerCase().trim()) &&
+          !isInternationalCooperationItem(menu)
+      )
       .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
       .map((menu) => {
         const hasCategories = Array.isArray(menu.categories) && menu.categories.length > 0
@@ -186,6 +226,15 @@ function Navbar() {
 
         const dropdown = sortedCategories.length > 0
           ? sortedCategories.map((cat) => {
+            if (isInternationalCooperationItem(cat)) {
+              return {
+                key: `api-cat-${cat.id}`,
+                title: cat.name || getLocalizedField(cat, 'name', currentLang),
+                href: INTERNATIONAL_COOPERATION_URL,
+                submenu: null,
+              }
+            }
+
             const hasSubs = Array.isArray(cat.subCategories) && cat.subCategories.length > 0
             const sortedSubs = hasSubs
               ? [...cat.subCategories].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0))
