@@ -1,46 +1,30 @@
-import React, { useState, useRef, useEffect, useId } from 'react';
-import { MessageSquare, X, Send, Bot, User, Loader2 } from 'lucide-react';
+import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
+import { X, Send, Bot, User, ArrowRight, ExternalLink } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import santaHatImg from '../../../assets/images/santa-hat.png';
 import {
     getCachedSeason,
     normalizeSeason,
     SEASON_STORAGE_KEY,
-} from '../../../api/settings';
+    menuLandingAPI,
+    onMenuHierarchyChange,
+    request,
+} from '../../../api';
+import {
+    QUICK_SUGGESTIONS,
+    buildDynamicMenuItems,
+    buildEntityItems,
+    isExternalUrl,
+    resolveAiResponse,
+} from './aiNavigationHelper';
 
-const QA_KNOWLEDGE_BASE = [
-    {
-        keywords: ['salom', 'assalom', 'hayrli', 'qalay', 'yaxshimisiz', 'yaxşimisiz'],
-        answer: 'Assalomu alaykum! Urganç Davlat Pedagogika Instituti (UrSPI) sun\'iy intellekt yordamçisiga xuş kelibsiz. Sizga qanday yordam bera olaman?'
-    },
-    {
-        keywords: ['fakultet', 'yo\'nalish', 'yönaliş', 'qabul', 'o\'qishga', 'öqişga', 'kirish', 'kiriş', 'imtihon'],
-        answer: 'Institutimizda qator pedagogik yönalişlar va fakultetlar mavjud. Qabul jarayonlari, imtihonlar va yönalişlar haqida batafsil ma\'lumotni saytimizning "Qabul" va "Ta\'lim" bölimlaridan olişingiz mumkin.',
-        action: { url: '/', label: 'Boş sahifaga ötiş' }
-    },
-    {
-        keywords: ['manzil', 'qayerda', 'lokatsiya', 'joylashuv', 'joylaşuv'],
-        answer: 'Urganç Davlat Pedagogika Instituti Xorazm viloyati, Urganç şahrida joylaşgan.'
-    },
-    {
-        keywords: ['rektor', 'rahbariyat', 'dekan'],
-        answer: 'Institut rahbariyati (rektor, prorektorlar va dekanlar) haqida batafsil ma\'lumotni "Rahbariyat" sahifasidan topişingiz mumkin.',
-        action: { url: '/rahbariyat', label: 'Rahbariyat sahifasiga ötiş' }
-    },
-    {
-        keywords: ['aloqa', 'telefon', 'bog\'lanish', 'boğlaniş', 'raqam', 'email', 'pochtasi', 'poçtasi'],
-        answer: 'Biz bilan boğlaniş uçun saytning "Aloqa" bölimidagi telefon raqamlariga qönğiroq qilişingiz yoki elektron poçta orqali xabar yuborişingiz mumkin.'
-    },
-    {
-        keywords: ['yangiliklar', 'yangilik', ' ', 'elonlar'],
-        answer: 'Institut hayotidagi sönggi yangiliklar va e\'lonlar bilan tanişiş uçun "Yangiliklar" sahifasiga ötişingiz mumkin.',
-        action: { url: '/news', label: 'Yangiliklar sahifasiga ötiş' }
-    },
-    {
-        keywords: ['sayt', 'yaratuvchi', 'yaratuvçi', 'qilgan', 'yaratgan'],
-        answer: 'Uşbu sayt va sun\'iy intellekt moduli tajribali dasturçilar tomonidan işlab çiqilgan.'
-    }
-];
+const unwrapList = (payload) => {
+    const data = payload && typeof payload === 'object' && 'data' in payload ? payload.data : payload;
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.content)) return data.content;
+    return [];
+};
 
 function RobotIcon({ showSantaHat = false }) {
     const rawId = useId();
@@ -130,15 +114,26 @@ function RobotIcon({ showSantaHat = false }) {
 export default function AiAgent() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { i18n } = useTranslation();
+    const currentLang = (i18n.language || 'uz').split('-')[0].toLowerCase();
 
     const [activeSeason, setActiveSeason] = useState(() => getCachedSeason());
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState([
-        { id: 1, text: "Assalomu alaykum! \n\nMen Urganç davlat pedagogika instituti saytining sun'iy intellekt yordamçisiman. \n\nSizga qanday yordam bera olaman?", isBot: true }
+        {
+            id: 1,
+            text: "Assalomu alaykum! \n\nMen Urganç davlat pedagogika instituti saytining sun'iy intellekt yordamçisiman. \n\nSizga qanday yordam bera olaman?",
+            isBot: true,
+        },
     ]);
     const [inputValue, setInputValue] = useState('');
     const [isTyping, setIsTyping] = useState(false);
+    const [dynamicMenus, setDynamicMenus] = useState([]);
+    const [entities, setEntities] = useState({ centers: [], faculties: [], departments: [] });
+
     const messagesEndRef = useRef(null);
+    const replyTimerRef = useRef(null);
+    const entitiesLoadedLangRef = useRef(null);
 
     useEffect(() => {
         const handleSeasonChange = (event) => {
@@ -161,11 +156,76 @@ export default function AiAgent() {
         return () => {
             window.removeEventListener('season-change', handleSeasonChange);
             window.removeEventListener('storage', handleStorageChange);
+            if (replyTimerRef.current) clearTimeout(replyTimerRef.current);
         };
     }, []);
 
+    // Load dynamic navbar menu hierarchy (uses in-memory cache from menuLandingAPI)
+    useEffect(() => {
+        if (!isOpen) return;
+        let isMounted = true;
+
+        const loadMenus = async (forceRefresh = false) => {
+            try {
+                const tree = await menuLandingAPI.getMenuHierarchy(currentLang, { forceRefresh });
+                if (isMounted) {
+                    setDynamicMenus(Array.isArray(tree) ? tree : []);
+                }
+            } catch {
+                // Keep static navigation catalog working even if menu API is unreachable
+            }
+        };
+
+        loadMenus(false);
+        const unsubscribe = onMenuHierarchyChange(() => loadMenus(true));
+
+        return () => {
+            isMounted = false;
+            unsubscribe();
+        };
+    }, [isOpen, currentLang]);
+
+    // Silently load centers, faculties, and departments once chat opens (no global loader flash)
+    useEffect(() => {
+        if (!isOpen) return;
+        if (entitiesLoadedLangRef.current === currentLang) return;
+
+        let isMounted = true;
+        const loadEntities = async () => {
+            const opts = { skipAuth: true, skipLoading: true };
+            const [centersRes, facultiesRes, departmentsRes] = await Promise.allSettled([
+                request(`/api/landing/centers?page=0&size=50&lang=${currentLang}`, opts),
+                request(`/api/landing/faculties?page=0&size=50&lang=${currentLang}`, opts),
+                request(`/api/landing/departments?page=0&size=50&lang=${currentLang}`, opts),
+            ]);
+
+            if (!isMounted) return;
+            entitiesLoadedLangRef.current = currentLang;
+            setEntities({
+                centers: centersRes.status === 'fulfilled' ? unwrapList(centersRes.value) : [],
+                faculties: facultiesRes.status === 'fulfilled' ? unwrapList(facultiesRes.value) : [],
+                departments: departmentsRes.status === 'fulfilled' ? unwrapList(departmentsRes.value) : [],
+            });
+        };
+
+        loadEntities();
+        return () => {
+            isMounted = false;
+        };
+    }, [isOpen, currentLang]);
+
+    const dynamicMenuItems = useMemo(
+        () => buildDynamicMenuItems(dynamicMenus, currentLang),
+        [dynamicMenus, currentLang]
+    );
+
+    const entityItems = useMemo(
+        () => buildEntityItems(entities, currentLang),
+        [entities, currentLang]
+    );
+
     const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
 
     useEffect(() => {
@@ -179,33 +239,38 @@ export default function AiAgent() {
 
     const isWinter = activeSeason === 'qish';
 
-    const handleSendMessage = (e) => {
-        e.preventDefault();
-        if (!inputValue.trim()) return;
+    const sendQuery = (rawText) => {
+        const trimmed = String(rawText || '').trim();
+        if (!trimmed || isTyping) return;
 
-        const newUserMessage = { id: Date.now(), text: inputValue, isBot: false };
-        setMessages(prev => [...prev, newUserMessage]);
+        const newUserMessage = { id: Date.now(), text: trimmed, isBot: false };
+        setMessages((prev) => [...prev, newUserMessage]);
         setInputValue('');
         setIsTyping(true);
 
-        // Simulate RAG / AI processing delay
-        setTimeout(() => {
-            let botResponse = "Keçirasiz, ma'lumotlar bazasidan bu savolga aniq javob topa olmadim. Iltimos, savolingizni aniqroq yozing yoki sayt menyularidan qidiring.";
-            let botAction = null;
+        if (replyTimerRef.current) clearTimeout(replyTimerRef.current);
+        replyTimerRef.current = setTimeout(() => {
+            const { text, actions } = resolveAiResponse(trimmed, {
+                dynamicMenuItems,
+                entityItems,
+            });
 
-            const lowerInput = newUserMessage.text.toLowerCase();
-
-            for (const qa of QA_KNOWLEDGE_BASE) {
-                if (qa.keywords.some(kw => lowerInput.includes(kw))) {
-                    botResponse = qa.answer;
-                    if (qa.action) botAction = qa.action;
-                    break;
-                }
-            }
-
-            setMessages(prev => [...prev, { id: Date.now() + 1, text: botResponse, action: botAction, isBot: true }]);
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: Date.now() + 1,
+                    text,
+                    actions: Array.isArray(actions) ? actions : [],
+                    isBot: true,
+                },
+            ]);
             setIsTyping(false);
-        }, 1200);
+        }, 550);
+    };
+
+    const handleSendMessage = (e) => {
+        e.preventDefault();
+        sendQuery(inputValue);
     };
 
     return (
@@ -246,39 +311,90 @@ export default function AiAgent() {
 
                     {/* Messages Area */}
                     <div className="flex-1 p-5 overflow-y-auto bg-slate-50/50 scroll-smooth flex flex-col gap-5">
-                        {messages.map((msg) => (
-                            <div
-                                key={msg.id}
-                                className={`flex gap-3 max-w-[88%] ${msg.isBot ? 'self-start' : 'self-end flex-row-reverse'}`}
-                            >
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-md ${msg.isBot
-                                    ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white'
-                                    : 'bg-white text-blue-600 border border-gray-100'
-                                    }`}>
-                                    {msg.isBot ? <Bot size={16} /> : <User size={16} />}
-                                </div>
+                        {messages.map((msg) => {
+                            const actionList = Array.isArray(msg.actions)
+                                ? msg.actions
+                                : msg.action
+                                    ? [msg.action]
+                                    : [];
+
+                            return (
                                 <div
-                                    className={`p-3.5 rounded-2xl text-[14px] shadow-sm leading-relaxed whitespace-pre-wrap flex flex-col gap-2 ${msg.isBot
-                                        ? 'bg-white text-gray-700 rounded-tl-sm border border-gray-100 shadow-sm'
-                                        : 'bg-blue-600 text-white rounded-tr-sm shadow-md'
-                                        }`}
-                                    style={{ wordBreak: 'break-word' }}
+                                    key={msg.id}
+                                    className={`flex gap-3 max-w-[90%] ${msg.isBot ? 'self-start' : 'self-end flex-row-reverse'}`}
                                 >
-                                    <span>{msg.text}</span>
-                                    {msg.action && (
-                                        <button
-                                            onClick={() => {
-                                                navigate(msg.action.url);
-                                                setIsOpen(false);
-                                            }}
-                                            className="mt-1 bg-blue-50 hover:bg-blue-100 text-blue-600 active:scale-95 text-[13px] font-semibold py-2 px-4 rounded-xl w-fit transition-all duration-200 border border-blue-200 shadow-sm"
-                                        >
-                                            {msg.action.label}
-                                        </button>
-                                    )}
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-md ${msg.isBot
+                                        ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white'
+                                        : 'bg-white text-blue-600 border border-gray-100'
+                                        }`}>
+                                        {msg.isBot ? <Bot size={16} /> : <User size={16} />}
+                                    </div>
+                                    <div
+                                        className={`p-3.5 rounded-2xl text-[14px] shadow-sm leading-relaxed whitespace-pre-wrap flex flex-col gap-2 ${msg.isBot
+                                            ? 'bg-white text-gray-700 rounded-tl-sm border border-gray-100 shadow-sm'
+                                            : 'bg-blue-600 text-white rounded-tr-sm shadow-md'
+                                            }`}
+                                        style={{ wordBreak: 'break-word' }}
+                                    >
+                                        <span>{msg.text}</span>
+                                        {actionList.length > 0 && (
+                                            <div className="mt-1 flex flex-col gap-1.5">
+                                                {actionList.map((act, idx) => {
+                                                    const external = isExternalUrl(act.url);
+                                                    const isHttp = /^https?:\/\//i.test(String(act.url || '').trim());
+
+                                                    if (external) {
+                                                        return (
+                                                            <a
+                                                                key={`${act.url}-${idx}`}
+                                                                href={act.url}
+                                                                target={isHttp ? '_blank' : undefined}
+                                                                rel={isHttp ? 'noopener noreferrer' : undefined}
+                                                                className="inline-flex items-center justify-between gap-2 bg-blue-50 hover:bg-blue-100 text-blue-700 active:scale-[0.98] text-[13px] font-semibold py-2 px-3.5 rounded-xl transition-all duration-200 border border-blue-200/80 shadow-sm"
+                                                            >
+                                                                <span className="text-left">{act.label}</span>
+                                                                <ExternalLink size={14} className="shrink-0 opacity-80" />
+                                                            </a>
+                                                        );
+                                                    }
+
+                                                    return (
+                                                        <button
+                                                            key={`${act.url}-${idx}`}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                navigate(act.url);
+                                                                setIsOpen(false);
+                                                            }}
+                                                            className="inline-flex items-center justify-between gap-2 bg-blue-50 hover:bg-blue-100 text-blue-700 active:scale-[0.98] text-[13px] font-semibold py-2 px-3.5 rounded-xl transition-all duration-200 border border-blue-200/80 shadow-sm text-left"
+                                                        >
+                                                            <span>{act.label}</span>
+                                                            <ArrowRight size={14} className="shrink-0 opacity-80" />
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
+                            );
+                        })}
+
+                        {/* Quick Section Suggestions on initial state */}
+                        {messages.length === 1 && !isTyping && (
+                            <div className="flex flex-wrap gap-1.5 pl-11">
+                                {QUICK_SUGGESTIONS.map((item) => (
+                                    <button
+                                        key={item.label}
+                                        type="button"
+                                        onClick={() => sendQuery(item.query)}
+                                        className="text-[12px] font-medium bg-white hover:bg-blue-50 text-blue-700 border border-blue-200/80 hover:border-blue-300 px-3 py-1.5 rounded-full transition-colors shadow-sm"
+                                    >
+                                        {item.label}
+                                    </button>
+                                ))}
                             </div>
-                        ))}
+                        )}
 
                         {isTyping && (
                             <div className="flex gap-3 max-w-[85%] self-start animate-pulse">
