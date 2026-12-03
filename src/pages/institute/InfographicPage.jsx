@@ -168,15 +168,16 @@ const directions = {
     "60610500 - Sun'iy intellekt"
   ],
   sirtqi: [
+    "60111400 - O'zbek tili va adabiyoti",
     "60110100 - Pedagogika",
-    "60110200 - Maktabgaça ta'lim",
-    "60110400 - Boşlanğiç ta'lim",
-    "60110500 - Tasviriy san'at",
-    "60110600 - Musiqiy ta'lim",
-    "60111200 - Jismoniy madaniyat",
     "60111300 - Texnologik ta'lim",
-    "60220300 - Tarix",
-    "60540100 - Matematika"
+    "60110200 - Maktabgacha ta'lim",
+    "60110500 - Boshlang'ich ta'lim",
+    "60111100 - Milliy g'oya, ma'naviyat asoslari va huquq ta'limi",
+    "60110500 - Tasviriy san'at va muhandislik grafikasi",
+    "60110600 - Musiqa ta'limi",
+    "60111200 - Jismoniy madaniyat",
+    "60220300 - Tarix"
   ],
   magistratura: [
     "70110101 - Pedagogika nazariyasi va tarixi",
@@ -224,7 +225,7 @@ export default function InfographicPage() {
 
   const tabs = [
     { id: 'kunduzgi', label: "Kunduzgi ta'lim (21)" },
-    { id: 'sirtqi', label: "Sirtqi ta'lim (9)" },
+    { id: 'sirtqi', label: "Sirtqi ta'lim (10)" },
     { id: 'magistratura', label: "Magistratura (16)" }
   ];
 
@@ -310,148 +311,148 @@ export default function InfographicPage() {
           </div>
         </div>
 
-          {/* ==== izoh: FacultiesGrid qismi ==== */}
-          <div className="mt-10">
-            <div className="w-full">
-              <div className="flex items-center gap-3 mb-6">
-                <h2 className="text-2xl font-bold text-slate-800">Fakultetlar</h2>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                {faculties.map((fac, idx) => (
-                  <div key={idx} className={`bg-white rounded-2xl shadow-sm border ${fac.borderColor} overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow`}>
-                    <div className={`p-5 pb-4 border-b ${fac.borderColor} ${fac.bgColor} flex flex-col items-center text-center`}>
-                      <fac.icon className={`w-10 h-10 mb-4 ${fac.color}`} />
-                      <h3 className={`font-bold text-sm ${fac.color} min-h-[40px]`}>{fac.title}</h3>
-                    </div>
-                    <div className="p-5 flex-1 flex flex-col">
-                      <ul className="space-y-3 flex-1 mb-4">
-                        {fac.departments.map((dep, dIdx) => (
-                          <li key={dIdx} className="flex items-start gap-2">
-                            <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${fac.dotColor}`}></div>
-                            <span className="text-xs text-slate-600 leading-tight">{dep}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="text-center pt-3 border-t border-slate-100">
-                        <span className={`text-xs font-bold ${fac.color}`}>{fac.count}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+        {/* ==== izoh: FacultiesGrid qismi ==== */}
+        <div className="mt-10">
+          <div className="w-full">
+            <div className="flex items-center gap-3 mb-6">
+              <h2 className="text-2xl font-bold text-slate-800">Fakultetlar</h2>
             </div>
-          </div>
-
-          {/* ==== izoh: DirectionsTab qismi ==== */}
-          <div className="mt-10">
-            <div className="w-full">
-              <h2 className="text-2xl font-bold text-slate-800 mb-4">Ta'lim yönalişlari</h2>
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <div className="flex border-b border-slate-100 overflow-x-auto">
-                  {tabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`px-6 py-4 text-sm font-bold whitespace-nowrap transition-colors relative ${activeTab === tab.id ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                        }`}
-                    >
-                      {tab.label}
-                      {activeTab === tab.id && (
-                        <div className="absolute bottom-0 left-0 w-full h-[3px] bg-blue-600 rounded-t-full"></div>
-                      )}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-col xl:flex-row p-6 gap-8">
-                  <div className="flex-1">
-                    <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                      {tabs.find(t => t.id === activeTab)?.label} yönalişlari
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
-                      <ul className="space-y-2">
-                        {leftCol.map((item, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
-                            <span className="text-xs text-slate-700 leading-tight">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <ul className="space-y-2">
-                        {rightCol.map((item, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
-                            <span className="text-xs text-slate-700 leading-tight">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+              {faculties.map((fac, idx) => (
+                <div key={idx} className={`bg-white rounded-2xl shadow-sm border ${fac.borderColor} overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow`}>
+                  <div className={`p-5 pb-4 border-b ${fac.borderColor} ${fac.bgColor} flex flex-col items-center text-center`}>
+                    <fac.icon className={`w-10 h-10 mb-4 ${fac.color}`} />
+                    <h3 className={`font-bold text-sm ${fac.color} min-h-[40px]`}>{fac.title}</h3>
                   </div>
-
-                  <div className="w-full xl:w-[320px] shrink-0 bg-slate-50 rounded-xl p-5 border border-slate-100 flex flex-col justify-center">
-                    <h3 className="text-sm font-bold text-slate-800 mb-4">Talabalar taqsimoti</h3>
-                    <div className="flex flex-col sm:flex-row xl:flex-col items-center gap-4">
-                      <div className="w-[180px] h-[180px] shrink-0 relative">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={pieData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={45}
-                              outerRadius={80}
-                              paddingAngle={2}
-                              dataKey="value"
-                              stroke="none"
-                            >
-                              {pieData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip formatter={(value) => `${value} nafar`} />
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                          <span className="text-xl font-bold text-slate-800 opacity-20">UrDPI</span>
-                        </div>
-                      </div>
-                      <div className="flex flex-col gap-3 justify-center w-full">
-                        {pieData.map((item, i) => (
-                          <div key={i} className="flex items-start gap-2">
-                            <div className="w-3 h-3 rounded-full mt-0.5 shrink-0" style={{ backgroundColor: item.color }}></div>
-                            <div className="flex flex-col">
-                              <span className="text-[11px] text-slate-600 font-medium leading-tight">{item.name}</span>
-                              <span className="text-[11px] font-bold text-slate-800">{item.value} nafar ({item.percent})</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                  <div className="p-5 flex-1 flex flex-col">
+                    <ul className="space-y-3 flex-1 mb-4">
+                      {fac.departments.map((dep, dIdx) => (
+                        <li key={dIdx} className="flex items-start gap-2">
+                          <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${fac.dotColor}`}></div>
+                          <span className="text-xs text-slate-600 leading-tight">{dep}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="text-center pt-3 border-t border-slate-100">
+                      <span className={`text-xs font-bold ${fac.color}`}>{fac.count}</span>
                     </div>
                   </div>
                 </div>
-              </div>
+              ))}
             </div>
           </div>
-
-          {/* ==== izoh: MastersGrid qismi ==== */}
-          <div className="mt-10">
-            <div className="w-full">
-              <h2 className="text-2xl font-bold text-slate-800 mb-4">Magistratura mutaxassisliklari (16)</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {mastersData.map((item, index) => (
-                  <div key={index} className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 flex items-start gap-3 hover:shadow-md transition-shadow">
-                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
-                      <BookMarked className="w-5 h-5" />
-                    </div>
-                    <p className="text-[13px] text-slate-700 font-medium leading-snug mt-1">
-                      {item}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
         </div>
+
+        {/* ==== izoh: DirectionsTab qismi ==== */}
+        <div className="mt-10">
+          <div className="w-full">
+            <h2 className="text-2xl font-bold text-slate-800 mb-4">Ta'lim yönalişlari</h2>
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="flex border-b border-slate-100 overflow-x-auto">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-6 py-4 text-sm font-bold whitespace-nowrap transition-colors relative ${activeTab === tab.id ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                      }`}
+                  >
+                    {tab.label}
+                    {activeTab === tab.id && (
+                      <div className="absolute bottom-0 left-0 w-full h-[3px] bg-blue-600 rounded-t-full"></div>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col xl:flex-row p-6 gap-8">
+                <div className="flex-1">
+                  <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100">
+                    {tabs.find(t => t.id === activeTab)?.label} yönalişlari
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+                    <ul className="space-y-2">
+                      {leftCol.map((item, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
+                          <span className="text-xs text-slate-700 leading-tight">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <ul className="space-y-2">
+                      {rightCol.map((item, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
+                          <span className="text-xs text-slate-700 leading-tight">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="w-full xl:w-[320px] shrink-0 bg-slate-50 rounded-xl p-5 border border-slate-100 flex flex-col justify-center">
+                  <h3 className="text-sm font-bold text-slate-800 mb-4">Talabalar taqsimoti</h3>
+                  <div className="flex flex-col sm:flex-row xl:flex-col items-center gap-4">
+                    <div className="w-[180px] h-[180px] shrink-0 relative">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={pieData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={45}
+                            outerRadius={80}
+                            paddingAngle={2}
+                            dataKey="value"
+                            stroke="none"
+                          >
+                            {pieData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value) => `${value} nafar`} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                        <span className="text-xl font-bold text-slate-800 opacity-20">UrDPI</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-3 justify-center w-full">
+                      {pieData.map((item, i) => (
+                        <div key={i} className="flex items-start gap-2">
+                          <div className="w-3 h-3 rounded-full mt-0.5 shrink-0" style={{ backgroundColor: item.color }}></div>
+                          <div className="flex flex-col">
+                            <span className="text-[11px] text-slate-600 font-medium leading-tight">{item.name}</span>
+                            <span className="text-[11px] font-bold text-slate-800">{item.value} nafar ({item.percent})</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ==== izoh: MastersGrid qismi ==== */}
+        <div className="mt-10">
+          <div className="w-full">
+            <h2 className="text-2xl font-bold text-slate-800 mb-4">Magistratura mutaxassisliklari (16)</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {mastersData.map((item, index) => (
+                <div key={index} className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 flex items-start gap-3 hover:shadow-md transition-shadow">
+                  <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
+                    <BookMarked className="w-5 h-5" />
+                  </div>
+                  <p className="text-[13px] text-slate-700 font-medium leading-snug mt-1">
+                    {item}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
       </div>
-      );
+    </div>
+  );
 }
