@@ -63,7 +63,7 @@ const studentStats = [
 // ==== izoh: FacultiesGrid ma'lumotlari ====
 const faculties = [
   {
-    title: 'I. Aniq amaliy fanlar fakulteti',
+    title: 'I. Aniq va tabiiy fanlar fakulteti',
     icon: Calculator,
     color: 'text-blue-600',
     dotColor: 'bg-blue-600',
@@ -118,7 +118,7 @@ const faculties = [
     count: '2 ta kafedra'
   },
   {
-    title: 'V. Ijtimoiy fanlar fakulteti',
+    title: 'V. Ijtimoiy va amaliy fanlar fakulteti',
     icon: Landmark,
     color: 'text-teal-600',
     dotColor: 'bg-teal-600',
@@ -163,7 +163,9 @@ const directions = {
     "60530500 - Fizika",
     "60530700 - Astronomiya",
     "60540100 - Matematika",
-    "60540200 - Amaliy matematika"
+    "60540200 - Amaliy matematika",
+    "60610100 - Axborot tizimlari va texnologiyalari",
+    "60610500 - Sun'iy intellekt"
   ],
   sirtqi: [
     "60110100 - Pedagogika",
@@ -178,31 +180,42 @@ const directions = {
   ],
   magistratura: [
     "70110101 - Pedagogika nazariyasi va tarixi",
-    "70110201 - Ta'lim va tarbiya nazariyasi",
-    "70110501 - Tasviriy san'at",
-    "70111202 - Muhandislik grafikasi",
-    "70111301 - Musiqa ta'limi",
-    "70111101 - Ijtimoiy-gumanitar fanlar",
-    "70112201 - Jismoniy tarbiya",
-    "70220303 - Tarix",
-    "70530510 - Fizika",
-    "70540104 - Matematika"
+    "70110201 - Ta'lim va tarbiya nazariyasi va metodikasi (maktabgacha ta'lim)",
+    "70110401 - Ta'lim va tarbiya nazariyasi va metodikasi (boshlang'ich ta'lim)",
+    "70110502 - Muhandislik grafikasi va dizayn nazariyasi",
+    "70110601 - Musiqa ta'limi va san'at",
+    "70110701 - O'zbek tili va adabiyoti",
+    "70110901 - Xorijiy til va adabiyoti",
+    "70111101 - Ijtimoiy-gumanitar fanlarni o'qitish metodikasi (ma'naviyat asoslari)",
+    "70111201 - Jismoniy tarbiya va sport mashg'ulotlari nazariyasi va metodikasi",
+    "70111301 - Ta'lim va tarbiya nazariyasi va metodikasi (texnologik ta'lim)",
+    "70220303 - Ijtimoiy-gumanitar fanlarni o'qitish metodikasi (tarix)",
+    "70510105 - Aniq va tabiiy fanlarni o'qitish metodikasi (biologiya)",
+    "70530104 - Aniq va tabiiy fanlarni o'qitish metodikasi (kimyo)",
+    "70530203 - Aniq va tabiiy fanlarni o'qitish metodikasi (geografiya)",
+    "70530510 - Aniq va tabiiy fanlarni o'qitish metodikasi (fizika va astronomiya)",
+    "70540104 - Aniq va tabiiy fanlarni o'qitish metodikasi (matematika)"
   ]
 };
 
 // ==== izoh: MastersGrid ma'lumotlari ====
 const mastersData = [
   "70110101 - Pedagogika nazariyasi va tarixi",
-  "70110201 - Ta'lim va tarbiya nazariyasi va metodikasi (maktabgaça ta'lim)",
-  "70110501 - Ta'lim va tarbiya nazariyasi va metodikasi (boşlanğiç ta'lim)",
-  "70111202 - Muhandislik grafikasi va dizayn nazariyasi",
-  "70111301 - Musiqa ta'limi va san'at",
-  "70111101 - Ijtimoiy-gumanitar fanlarni öqitiş metodikasi (ma'naviyat asoslari)",
-  "70112201 - Jismoniy tarbiya va sport maşğulotlari nazariyasi va metodikasi",
-  "70112301 - Ta'lim va tarbiya nazariyasi va metodikasi (texnologik ta'lim)",
-  "70220303 - Ijtimoiy-gumanitar fanlarni öqitiş metodikasi (tarix)",
-  "70530510 - Aniq va tabiiy fanlarni öqitiş metodikasi (fizika va astronomiya)",
-  "70540104 - Aniq va tabiiy fanlarni öqitiş metodikasi (matematika)"
+  "70110201 - Ta'lim va tarbiya nazariyasi va metodikasi (maktabgacha ta'lim)",
+  "70110401 - Ta'lim va tarbiya nazariyasi va metodikasi (boshlang'ich ta'lim)",
+  "70110502 - Muhandislik grafikasi va dizayn nazariyasi",
+  "70110601 - Musiqa ta'limi va san'at",
+  "70110701 - O'zbek tili va adabiyoti",
+  "70110901 - Xorijiy til va adabiyoti",
+  "70111101 - Ijtimoiy-gumanitar fanlarni o'qitish metodikasi (ma'naviyat asoslari)",
+  "70111201 - Jismoniy tarbiya va sport mashg'ulotlari nazariyasi va metodikasi",
+  "70111301 - Ta'lim va tarbiya nazariyasi va metodikasi (texnologik ta'lim)",
+  "70220303 - Ijtimoiy-gumanitar fanlarni o'qitish metodikasi (tarix)",
+  "70510105 - Aniq va tabiiy fanlarni o'qitish metodikasi (biologiya)",
+  "70530104 - Aniq va tabiiy fanlarni o'qitish metodikasi (kimyo)",
+  "70530203 - Aniq va tabiiy fanlarni o'qitish metodikasi (geografiya)",
+  "70530510 - Aniq va tabiiy fanlarni o'qitish metodikasi (fizika va astronomiya)",
+  "70540104 - Aniq va tabiiy fanlarni o'qitish metodikasi (matematika)"
 ];
 
 export default function InfographicPage() {
@@ -212,7 +225,7 @@ export default function InfographicPage() {
   const tabs = [
     { id: 'kunduzgi', label: "Kunduzgi ta'lim (21)" },
     { id: 'sirtqi', label: "Sirtqi ta'lim (9)" },
-    { id: 'magistratura', label: "Magistratura (19)" }
+    { id: 'magistratura', label: "Magistratura (16)" }
   ];
 
   const currentList = directions[activeTab] || [];
