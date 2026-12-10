@@ -63,7 +63,7 @@ const studentStats = [
 // ==== izoh: FacultiesGrid ma'lumotlari ====
 const faculties = [
   {
-    title: 'I. Aniq va tabiiy fanlar fakulteti',
+    title: 'I. Aniq fanlar pedagogika oliy maktabi',
     icon: Calculator,
     color: 'text-blue-600',
     dotColor: 'bg-blue-600',
