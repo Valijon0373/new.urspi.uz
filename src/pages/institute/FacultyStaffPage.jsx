@@ -330,7 +330,7 @@ export default function FacultyStaffPage() {
                           {lang === 'ru' ? 'Подробнее' : lang === 'en' ? 'More details' : 'Batafsil'} <ArrowRight size={16} />
                         </Link>
 
-                        <a href="https://t.me/urspi_dekan" target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#0066cc] hover:bg-[#0052a3] text-white font-semibold text-sm transition-colors duration-300 w-full sm:w-auto shadow-sm">
+                        <a href="https://t.me/urspi_dekanga_murojaat_bot" target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#0066cc] hover:bg-[#0052a3] text-white font-semibold text-sm transition-colors duration-300 w-full sm:w-auto shadow-sm">
                           <GrSend className="w-4 h-4" />
                           {lang === 'ru' ? 'Обращение к декану' : lang === 'en' ? 'Contact Dean' : "Dekanga murojaat yöllaş"}
                         </a>
