@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Plus, Minus, ChevronRight } from 'lucide-react';
+import { Plus, Minus, ChevronRight, ChevronDown } from 'lucide-react';
+import { facultiesAPI, departmentsAPI, localizedField } from '../../api';
 import { toUzbekLatin } from '../../api/menuStorage';
 
 const STRUCTURE_DATA = {
@@ -343,43 +344,178 @@ const STRUCTURE_DATA = {
   faculties: [
     {
       id: 'exact-sciences-school',
+      matchKeywords: ['aniqfanlar', 'oliymaktab', 'exactsciences', 'точныхнаук'],
       title: {
         uz: "Aniq fanlar pedagogika oliy maktabi",
         ru: "Высшая школа педагогики точных наук",
         en: "Higher School of Pedagogy of Exact Sciences",
       },
+      departments: [
+        {
+          id: 'math-cs',
+          title: {
+            uz: "Matematika va kompyuter texnologiyalari kafedrasi",
+            ru: "Кафедра математики и компьютерных технологий",
+            en: "Department of Mathematics and Computer Technologies",
+          },
+        },
+        {
+          id: 'natural-sciences',
+          title: {
+            uz: "Tabiiy fanlar kafedrasi",
+            ru: "Кафедра естественных наук",
+            en: "Department of Natural Sciences",
+          },
+        },
+        {
+          id: 'physics-astronomy',
+          title: {
+            uz: "Fizika va astronomiya kafedrasi",
+            ru: "Кафедра физики и астрономии",
+            en: "Department of Physics and Astronomy",
+          },
+        },
+        {
+          id: 'tech-education',
+          title: {
+            uz: "Texnologik ta'lim kafedrasi",
+            ru: "Кафедра технологического образования",
+            en: "Department of Technological Education",
+          },
+        },
+      ],
     },
     {
       id: 'primary-education',
+      matchKeywords: ['boshlangich', 'primaryeducation', 'начальногообразования'],
       title: {
         uz: "Boshlang'ich ta'lim fakulteti",
         ru: "Факультет начального образования",
         en: "Faculty of Primary Education",
       },
+      departments: [
+        {
+          id: 'primary-methodology',
+          title: {
+            uz: "Boshlang'ich ta'lim metodikasi kafedrasi",
+            ru: "Кафедра методики начального образования",
+            en: "Department of Primary Education Methodology",
+          },
+        },
+        {
+          id: 'primary-theory',
+          title: {
+            uz: "Boshlang'ich ta'lim nazariyasi kafedrasi",
+            ru: "Кафедра теории начального образования",
+            en: "Department of Primary Education Theory",
+          },
+        },
+      ],
     },
     {
       id: 'social-applied',
+      matchKeywords: ['ijtimoiy', 'amaliy', 'socialandapplied', 'социальныхиприкладных'],
       title: {
         uz: "Ijtimoiy va amaliy fanlar fakulteti",
         ru: "Факультет социальных и прикладных наук",
         en: "Faculty of Social and Applied Sciences",
       },
+      departments: [
+        {
+          id: 'history',
+          title: {
+            uz: "Tarix kafedrasi",
+            ru: "Кафедра истории",
+            en: "Department of History",
+          },
+        },
+        {
+          id: 'national-idea-philosophy',
+          title: {
+            uz: "Milliy g'oya va falsafa kafedrasi",
+            ru: "Кафедра национальной идеи и философии",
+            en: "Department of National Idea and Philosophy",
+          },
+        },
+        {
+          id: 'art-studies',
+          title: {
+            uz: "San'atshunoslik kafedrasi",
+            ru: "Кафедра искусствоведения",
+            en: "Department of Art History",
+          },
+        },
+        {
+          id: 'physical-culture',
+          title: {
+            uz: "Jismoniy madaniyat kafedrasi",
+            ru: "Кафедра физической культуры",
+            en: "Department of Physical Culture",
+          },
+        },
+      ],
     },
     {
       id: 'pedagogy',
+      matchKeywords: ['pedagogikafakultet', 'facultyofpedagogy', 'факультетпедагогики'],
       title: {
         uz: "Pedagogika fakulteti",
         ru: "Факультет педагогики",
         en: "Faculty of Pedagogy",
       },
+      departments: [
+        {
+          id: 'pedagogy-psychology',
+          title: {
+            uz: "Pedagogika va psixologiya kafedrasi",
+            ru: "Кафедра педагогики и психологии",
+            en: "Department of Pedagogy and Psychology",
+          },
+        },
+        {
+          id: 'preschool-education',
+          title: {
+            uz: "Maktabgacha ta'lim kafedrasi",
+            ru: "Кафедра дошкольного образования",
+            en: "Department of Preschool Education",
+          },
+        },
+      ],
     },
     {
       id: 'philology',
+      matchKeywords: ['filologiya', 'philology', 'филологии'],
       title: {
         uz: "Filologiya fakulteti",
         ru: "Факультет филологии",
         en: "Faculty of Philology",
       },
+      departments: [
+        {
+          id: 'russian-lang-lit',
+          title: {
+            uz: "Rus tili va adabiyoti kafedrasi",
+            ru: "Кафедра русского языка и литературы",
+            en: "Department of Russian Language and Literature",
+          },
+        },
+        {
+          id: 'uzbek-lang-lit',
+          title: {
+            uz: "O'zbek tili va adabiyoti kafedrasi",
+            ru: "Кафедра узбекского языка и литературы",
+            en: "Department of Uzbek Language and Literature",
+          },
+        },
+        {
+          id: 'foreign-philology',
+          title: {
+            uz: "Xorijiy filologiya kafedrasi",
+            ru: "Кафедра иностранной филологии",
+            en: "Department of Foreign Philology",
+          },
+        },
+      ],
     },
   ],
 };
@@ -392,6 +528,94 @@ function getText(obj, lang) {
   return toUzbekLatin(obj.uz || '');
 }
 
+function normalizeMatchStr(str) {
+  if (!str) return '';
+  return String(str)
+    .toLowerCase()
+    .replace(/[\u02BC\u2019\u2018\u02BB`'‘’]/g, '')
+    .replace(/ö/g, 'o')
+    .replace(/ğ/g, 'g')
+    .replace(/ş/g, 'sh')
+    .replace(/ç/g, 'ch')
+    .replace(/[^a-z0-9а-яё]/gi, '');
+}
+
+function extractApiList(payload) {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload.content)) return payload.content;
+  if (Array.isArray(payload.data?.content)) return payload.data.content;
+  if (Array.isArray(payload.data)) return payload.data;
+  return [];
+}
+
+function getAllCandidateNames(item) {
+  if (!item) return [];
+  if (typeof item === 'string') return [item];
+  return [
+    item.name,
+    item.nameUz,
+    item.nameRu,
+    item.nameEn,
+    item.title,
+    item.titleUz,
+    item.titleRu,
+    item.titleEn,
+    item.uz,
+    item.ru,
+    item.en,
+  ].filter((v) => typeof v === 'string' && v.trim());
+}
+
+function findMatchingApiFaculty(staticFac, apiFaculties) {
+  const staticNames = getAllCandidateNames(staticFac.title).map(normalizeMatchStr).filter(Boolean);
+  const keywords = (staticFac.matchKeywords || []).map(normalizeMatchStr).filter(Boolean);
+
+  // 1. Exact normalized title match
+  for (const apiFac of apiFaculties) {
+    const apiNames = getAllCandidateNames(apiFac).map(normalizeMatchStr).filter(Boolean);
+    if (apiNames.some((an) => staticNames.some((sn) => an === sn))) {
+      return apiFac;
+    }
+  }
+
+  // 2. Distinctive keyword match (avoids "Pedagogika" colliding with "Aniq fanlar pedagogika oliy maktabi")
+  for (const apiFac of apiFaculties) {
+    const apiNames = getAllCandidateNames(apiFac).map(normalizeMatchStr).filter(Boolean);
+    if (apiNames.some((an) => keywords.some((kw) => an.includes(kw)))) {
+      return apiFac;
+    }
+  }
+
+  // 3. Fallback: API name contains full static title
+  for (const apiFac of apiFaculties) {
+    const apiNames = getAllCandidateNames(apiFac).map(normalizeMatchStr).filter(Boolean);
+    if (apiNames.some((an) => staticNames.some((sn) => an.includes(sn)))) {
+      return apiFac;
+    }
+  }
+
+  return null;
+}
+
+function findMatchingApiDepartment(staticDept, apiDepartments) {
+  const stripSuffix = (s) => s.replace(/kafedrasi|kafedra|кафедра|departmentof|department/g, '');
+  const staticNames = getAllCandidateNames(staticDept.title)
+    .map((n) => stripSuffix(normalizeMatchStr(n)))
+    .filter(Boolean);
+
+  for (const apiDept of apiDepartments) {
+    const apiNames = getAllCandidateNames(apiDept)
+      .map((n) => stripSuffix(normalizeMatchStr(n)))
+      .filter(Boolean);
+    if (apiNames.some((an) => staticNames.some((sn) => an === sn || an.includes(sn) || sn.includes(an)))) {
+      return apiDept;
+    }
+  }
+
+  return null;
+}
+
 const LINE_COLOR = 'bg-[#bcc9dc]';
 
 export default function StructurePage() {
@@ -399,16 +623,116 @@ export default function StructurePage() {
   const lang = (i18n.language || 'uz').split('-')[0].toLowerCase();
   const [expandedId, setExpandedId] = useState('finance');
   const [renderedId, setRenderedId] = useState('finance');
+  const [expandedFacultyId, setExpandedFacultyId] = useState(null);
+  const [renderedFacultyId, setRenderedFacultyId] = useState(null);
+  const [apiFaculties, setApiFaculties] = useState([]);
+  const [apiDepartments, setApiDepartments] = useState([]);
+  const facultyBranchRef = useRef(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadFacultiesAndDepartments = async () => {
+      try {
+        const [facRes, deptRes] = await Promise.allSettled([
+          facultiesAPI.getLanding(0, 50, lang),
+          departmentsAPI.getLanding(0, 50, lang),
+        ]);
+        if (!isMounted) return;
+        const rawFac = facRes.status === 'fulfilled' ? extractApiList(facRes.value) : [];
+        const rawDept = deptRes.status === 'fulfilled' ? extractApiList(deptRes.value) : [];
+        setApiFaculties(rawFac);
+        setApiDepartments(rawDept);
+      } catch (err) {
+        console.warn('Failed to load faculties/departments for structure page:', err?.message);
+      }
+    };
+    loadFacultiesAndDepartments();
+    return () => {
+      isMounted = false;
+    };
+  }, [lang]);
+
+  const facultiesWithDepartments = useMemo(() => {
+    return STRUCTURE_DATA.faculties.map((staticFac) => {
+      const matchedApiFac = findMatchingApiFaculty(staticFac, apiFaculties);
+
+      let matchedDepts = [];
+      if (matchedApiFac) {
+        matchedDepts = apiDepartments
+          .filter((d) => {
+            const dFacId = d.faculty?.id != null ? d.faculty.id : d.facultyId;
+            const matchesId = dFacId != null && String(dFacId) === String(matchedApiFac.id);
+            const matchesName =
+              (d.faculty?.name && d.faculty.name === matchedApiFac.name) ||
+              (typeof d.faculty === 'string' && d.faculty === matchedApiFac.name);
+            return matchesId || matchesName;
+          })
+          .map((d) => {
+            const name = localizedField(d, 'name', lang, d.name || 'Kafedra');
+            return {
+              id: d.id,
+              name,
+              href: `/department-staff?id=${d.id}`,
+              state: { department: { ...d, id: d.id, name }, faculty: matchedApiFac },
+            };
+          });
+      }
+
+      if (matchedDepts.length === 0) {
+        matchedDepts = (staticFac.departments || []).map((staticDept) => {
+          const matchedApiDept = findMatchingApiDepartment(staticDept, apiDepartments);
+          if (matchedApiDept) {
+            const name = localizedField(matchedApiDept, 'name', lang, getText(staticDept.title, lang));
+            return {
+              id: matchedApiDept.id,
+              name,
+              href: `/department-staff?id=${matchedApiDept.id}`,
+              state: { department: { ...matchedApiDept, id: matchedApiDept.id, name } },
+            };
+          }
+          const fallbackName = getText(staticDept.title, lang);
+          return {
+            id: staticDept.id,
+            name: fallbackName,
+            href: '/department-staff',
+            state: { department: { name: fallbackName } },
+          };
+        });
+      }
+
+      return {
+        ...staticFac,
+        apiFaculty: matchedApiFac,
+        resolvedDepartments: matchedDepts,
+      };
+    });
+  }, [apiFaculties, apiDepartments, lang]);
 
   const isExpanded = expandedId !== null;
   const displayId = expandedId ?? renderedId;
   const activeIdx = STRUCTURE_DATA.prorectors.findIndex((p) => p.id === displayId);
   const activeProrector = activeIdx >= 0 ? STRUCTURE_DATA.prorectors[activeIdx] : null;
 
+  const isFacultyExpanded = expandedFacultyId !== null;
+  const displayFacultyId = expandedFacultyId ?? renderedFacultyId;
+  const activeFacultyIdx = facultiesWithDepartments.findIndex((f) => f.id === displayFacultyId);
+  const activeFaculty = activeFacultyIdx >= 0 ? facultiesWithDepartments[activeFacultyIdx] : null;
+
   const toggleProrector = (id) => {
     setExpandedId((prev) => {
       if (prev === id) return null;
       setRenderedId(id);
+      return id;
+    });
+  };
+
+  const toggleFaculty = (id) => {
+    setExpandedFacultyId((prev) => {
+      if (prev === id) return null;
+      setRenderedFacultyId(id);
+      setTimeout(() => {
+        facultyBranchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 180);
       return id;
     });
   };
@@ -434,6 +758,36 @@ export default function StructurePage() {
     const bridgeOriginPct = bridgeWidth > 0 ? ((parentX - bridgeLeft) / bridgeWidth) * 100 : 50;
 
     branchGeometry = {
+      parentX,
+      slotW,
+      totalW,
+      startOffset,
+      bridgeLeft,
+      bridgeWidth,
+      bridgeOriginPct,
+    };
+  }
+
+  // Compute exact percentage positions for the expanded faculty departments sub-branch (5 faculty columns)
+  let facultyBranchGeometry = null;
+  if (activeFaculty && activeFaculty.resolvedDepartments.length > 0) {
+    const count = activeFaculty.resolvedDepartments.length;
+    const parentX = activeFacultyIdx * 20 + 10;
+    const slotW = count <= 4 ? 25 : 100 / count;
+    const totalW = slotW * count;
+    let startOffset = 0;
+    if (totalW < 100) {
+      const idealStart = parentX - totalW / 2;
+      startOffset = Math.max(0, Math.min(100 - totalW, idealStart));
+    }
+    const firstX = startOffset + slotW / 2;
+    const lastX = startOffset + totalW - slotW / 2;
+    const bridgeLeft = Math.min(parentX, firstX);
+    const bridgeRight = Math.max(parentX, lastX);
+    const bridgeWidth = bridgeRight - bridgeLeft;
+    const bridgeOriginPct = bridgeWidth > 0 ? ((parentX - bridgeLeft) / bridgeWidth) * 100 : 50;
+
+    facultyBranchGeometry = {
       parentX,
       slotW,
       totalW,
@@ -711,31 +1065,123 @@ export default function StructurePage() {
               <div className={`absolute left-[10%] right-[10%] top-0 h-px ${LINE_COLOR}`} />
 
               <div className="flex">
-                {STRUCTURE_DATA.faculties.map((faculty) => (
-                  <div key={faculty.id} className="w-1/5 px-2.5 relative flex flex-col items-center">
-                    {/* Vertical tick into faculty card */}
-                    <div className={`absolute left-1/2 -translate-x-1/2 -top-6 h-6 w-px ${LINE_COLOR}`} />
+                {facultiesWithDepartments.map((faculty) => {
+                  const isFacOpen = expandedFacultyId === faculty.id;
+                  return (
+                    <div key={faculty.id} className="w-1/5 px-2.5 relative flex flex-col items-center">
+                      {/* Vertical tick into faculty card */}
+                      <div className={`absolute left-1/2 -translate-x-1/2 -top-6 h-6 w-px ${LINE_COLOR}`} />
 
-                    <Link
-                      to="/faculties"
-                      className="w-full min-h-[84px] rounded-[8px] px-3.5 py-3.5 bg-white hover:border-[#135cc8] border border-[#c8d4e6] transition-all flex items-center justify-center text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
-                    >
-                      <span className="text-[13px] font-medium leading-[1.4] text-[#1e3a5f]">
-                        {getText(faculty.title, lang)}
-                      </span>
-                    </Link>
+                      <Link
+                        to="/faculties"
+                        className={`flex-1 w-full min-h-[84px] rounded-[8px] px-3.5 py-3.5 bg-white border transition-all flex items-center justify-center text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)] ${
+                          isFacOpen
+                            ? 'border-[#135cc8]/60 shadow-[0_4px_16px_rgba(19,92,200,0.08)]'
+                            : 'border-[#c8d4e6] hover:border-[#135cc8]'
+                        }`}
+                      >
+                        <span className="text-[13px] font-medium leading-[1.4] text-[#1e3a5f]">
+                          {getText(faculty.title, lang)}
+                        </span>
+                      </Link>
 
-                    {/* Connector to Kafedralar pill */}
-                    <div className={`h-6 w-px ${LINE_COLOR}`} />
+                      {/* Connector to Kafedralar pill */}
+                      <div className={`h-6 w-px ${LINE_COLOR}`} />
 
-                    <Link
-                      to="/departments"
-                      className="rounded-full px-6 py-2 bg-[#f8fafd] hover:bg-[#135cc8] hover:text-white hover:border-[#135cc8] border border-[#c8d4e6] text-[12.5px] text-[#41536b] transition-colors text-center"
-                    >
-                      {getText(STRUCTURE_DATA.departmentsLabel, lang)}
-                    </Link>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => toggleFaculty(faculty.id)}
+                        aria-expanded={isFacOpen}
+                        className={`rounded-full px-5 py-2 border text-[12.5px] font-medium transition-all duration-200 inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                          isFacOpen
+                            ? 'bg-[#135cc8] text-white border-[#135cc8] shadow-[0_4px_12px_rgba(19,92,200,0.22)]'
+                            : 'bg-[#f8fafd] hover:bg-[#135cc8] hover:text-white hover:border-[#135cc8] border-[#c8d4e6] text-[#41536b]'
+                        }`}
+                      >
+                        <span>{getText(STRUCTURE_DATA.departmentsLabel, lang)}</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-300 ${isFacOpen ? 'rotate-180' : ''}`}
+                          strokeWidth={2.2}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Expandable departments branch for selected faculty */}
+              <div
+                ref={facultyBranchRef}
+                className={`grid transition-[grid-template-rows,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isFacultyExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  {activeFaculty && facultyBranchGeometry && (
+                    <div key={activeFaculty.id} className="relative pt-[56px] pb-2">
+                      {/* Vertical drop line from active Kafedralar pill */}
+                      <div
+                        className={`absolute top-0 h-[30px] w-px ${LINE_COLOR} animate-structure-line-y`}
+                        style={{ left: `${facultyBranchGeometry.parentX}%`, marginLeft: '-0.5px' }}
+                      />
+
+                      {/* Horizontal bridge growing outward from drop point */}
+                      {facultyBranchGeometry.bridgeWidth > 0 && (
+                        <div
+                          className={`absolute top-[30px] h-px ${LINE_COLOR} animate-structure-line-x`}
+                          style={{
+                            left: `${facultyBranchGeometry.bridgeLeft}%`,
+                            width: `${facultyBranchGeometry.bridgeWidth}%`,
+                            transformOrigin: `${facultyBranchGeometry.bridgeOriginPct}% 50%`,
+                            animationDelay: '180ms',
+                          }}
+                        />
+                      )}
+
+                      {/* Department clickable pill cards */}
+                      <div
+                        className="flex"
+                        style={{
+                          width: `${facultyBranchGeometry.totalW}%`,
+                          marginLeft: `${facultyBranchGeometry.startOffset}%`,
+                        }}
+                      >
+                        {activeFaculty.resolvedDepartments.map((dept, idx) => (
+                          <div
+                            key={dept.id || idx}
+                            className="px-2 relative"
+                            style={{ width: `${100 / activeFaculty.resolvedDepartments.length}%` }}
+                          >
+                            {/* Vertical tick from bridge down to department pill */}
+                            <div
+                              className={`absolute left-1/2 -top-[26px] h-[26px] w-px ${LINE_COLOR} animate-structure-line-y`}
+                              style={{ marginLeft: '-0.5px', animationDelay: `${300 + idx * 100}ms` }}
+                            />
+
+                            <div
+                              className="h-full animate-structure-node-in"
+                              style={{ animationDelay: `${360 + idx * 110}ms` }}
+                            >
+                              <Link
+                                to={dept.href}
+                                state={dept.state}
+                                className="group w-full min-h-[76px] h-full rounded-[38px] px-4 py-3.5 flex items-center justify-center gap-1.5 text-center bg-white hover:bg-[#135cc8] border border-[#c8d4e6] hover:border-[#135cc8] shadow-[0_2px_8px_rgba(15,23,42,0.04)] hover:shadow-[0_6px_18px_rgba(19,92,200,0.18)] transition-all duration-200"
+                              >
+                                <span className="text-[12px] xl:text-[12.5px] font-medium leading-[1.4] text-[#1e3a5f] group-hover:text-white transition-colors">
+                                  {dept.name}
+                                </span>
+                                <ChevronRight
+                                  className="w-4 h-4 shrink-0 text-[#135cc8] group-hover:text-white group-hover:translate-x-0.5 transition-all"
+                                  strokeWidth={2.2}
+                                />
+                              </Link>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -845,23 +1291,64 @@ export default function StructurePage() {
           >
             {getText(STRUCTURE_DATA.facultiesHeading, lang)}
           </Link>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {STRUCTURE_DATA.faculties.map((faculty) => (
-              <div
-                key={faculty.id}
-                className="rounded-[8px] bg-white border border-[#c8d4e6] p-3.5 flex flex-col items-center gap-2.5 text-center"
-              >
-                <Link to="/faculties" className="text-[13.5px] font-medium text-[#1e3a5f] hover:text-[#135cc8]">
-                  {getText(faculty.title, lang)}
-                </Link>
-                <Link
-                  to="/departments"
-                  className="rounded-full px-5 py-1.5 bg-[#f4f6fa] hover:bg-[#135cc8] hover:text-white border border-[#c8d4e6] text-xs text-[#41536b] transition-colors"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            {facultiesWithDepartments.map((faculty) => {
+              const isFacOpen = expandedFacultyId === faculty.id;
+              return (
+                <div
+                  key={faculty.id}
+                  className={`rounded-[10px] bg-white border overflow-hidden transition-colors ${
+                    isFacOpen ? 'border-[#135cc8]/60 shadow-sm' : 'border-[#c8d4e6]'
+                  }`}
                 >
-                  {getText(STRUCTURE_DATA.departmentsLabel, lang)}
-                </Link>
-              </div>
-            ))}
+                  <div className="p-3.5 flex flex-col items-center gap-2.5 text-center">
+                    <Link to="/faculties" className="text-[13.5px] font-medium text-[#1e3a5f] hover:text-[#135cc8]">
+                      {getText(faculty.title, lang)}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => toggleFaculty(faculty.id)}
+                      aria-expanded={isFacOpen}
+                      className={`rounded-full px-5 py-1.5 border text-xs font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                        isFacOpen
+                          ? 'bg-[#135cc8] text-white border-[#135cc8]'
+                          : 'bg-[#f4f6fa] hover:bg-[#135cc8] hover:text-white hover:border-[#135cc8] border-[#c8d4e6] text-[#41536b]'
+                      }`}
+                    >
+                      <span>{getText(STRUCTURE_DATA.departmentsLabel, lang)}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-300 ${isFacOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  <div
+                    className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isFacOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-100 bg-[#f8fafd] flex flex-col gap-2">
+                        {faculty.resolvedDepartments.map((dept, idx) => (
+                          <Link
+                            key={dept.id || idx}
+                            to={dept.href}
+                            state={dept.state}
+                            className={`group rounded-full px-4 py-2 bg-white hover:bg-[#135cc8] border border-[#c8d4e6] hover:border-[#135cc8] text-xs font-medium text-[#1e3a5f] hover:text-white transition-all flex items-center justify-between gap-2 ${
+                              isFacOpen ? 'animate-structure-node-in' : ''
+                            }`}
+                            style={isFacOpen ? { animationDelay: `${120 + idx * 90}ms` } : undefined}
+                          >
+                            <span className="text-left leading-snug">{dept.name}</span>
+                            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#135cc8] group-hover:text-white transition-colors" />
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

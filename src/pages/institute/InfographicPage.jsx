@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronRight,
@@ -20,6 +21,8 @@ import {
   Briefcase
 } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import { facultiesAPI, departmentsAPI, getFileUrl, localizedField } from '../../api';
+import { toUzbekLatin } from '../../api/menuStorage';
 
 import logoImg from '../../assets/images/logo1.jpg';
 
@@ -63,7 +66,14 @@ const studentStats = [
 // ==== izoh: FacultiesGrid ma'lumotlari ====
 const faculties = [
   {
+    id: 'exact-sciences-school',
     title: 'I. Aniq fanlar pedagogika oliy maktabi',
+    matchNames: [
+      'Aniq fanlar pedagogika oliy maktabi',
+      'Высшая школа педагогики точных наук',
+      'Higher School of Pedagogy of Exact Sciences'
+    ],
+    matchKeywords: ['aniqfanlar', 'oliymaktab', 'exactsciences', 'точныхнаук'],
     icon: Calculator,
     color: 'text-blue-600',
     dotColor: 'bg-blue-600',
@@ -78,7 +88,14 @@ const faculties = [
     count: '4 ta kafedra'
   },
   {
+    id: 'pedagogy',
     title: 'II. Pedagogika fakulteti',
+    matchNames: [
+      'Pedagogika fakulteti',
+      'Факультет педагогики',
+      'Faculty of Pedagogy'
+    ],
+    matchKeywords: ['pedagogikafakultet', 'facultyofpedagogy', 'факультетпедагогики'],
     icon: Presentation,
     color: 'text-emerald-600',
     dotColor: 'bg-emerald-600',
@@ -91,7 +108,14 @@ const faculties = [
     count: '2 ta kafedra'
   },
   {
+    id: 'philology',
     title: 'III. Filologiya fakulteti',
+    matchNames: [
+      'Filologiya fakulteti',
+      'Факультет филологии',
+      'Faculty of Philology'
+    ],
+    matchKeywords: ['filologiya', 'philology', 'филологии'],
     icon: BookType,
     color: 'text-purple-600',
     dotColor: 'bg-purple-600',
@@ -105,7 +129,14 @@ const faculties = [
     count: '3 ta kafedra'
   },
   {
+    id: 'primary-education',
     title: "IV. Boşlanğiç ta'lim fakulteti",
+    matchNames: [
+      "Boshlang'ich ta'lim fakulteti",
+      'Факультет начального образования',
+      'Faculty of Primary Education'
+    ],
+    matchKeywords: ['boshlangich', 'primaryeducation', 'начальногообразования'],
     icon: Pencil,
     color: 'text-orange-500',
     dotColor: 'bg-orange-500',
@@ -118,7 +149,14 @@ const faculties = [
     count: '2 ta kafedra'
   },
   {
+    id: 'social-applied',
     title: 'V. Ijtimoiy va amaliy fanlar fakulteti',
+    matchNames: [
+      'Ijtimoiy va amaliy fanlar fakulteti',
+      'Факультет социальных и прикладных наук',
+      'Faculty of Social and Applied Sciences'
+    ],
+    matchKeywords: ['ijtimoiy', 'amaliy', 'socialandapplied', 'социальныхиприкладных'],
     icon: Landmark,
     color: 'text-teal-600',
     dotColor: 'bg-teal-600',
@@ -133,6 +171,87 @@ const faculties = [
     count: '4 ta kafedra'
   }
 ];
+
+function normalizeMatchStr(str) {
+  if (!str) return '';
+  return String(str)
+    .toLowerCase()
+    .replace(/[\u02BC\u2019\u2018\u02BB`'‘’]/g, '')
+    .replace(/ö/g, 'o')
+    .replace(/ğ/g, 'g')
+    .replace(/ş/g, 'sh')
+    .replace(/ç/g, 'ch')
+    .replace(/[^a-z0-9а-яё]/gi, '');
+}
+
+function extractApiList(payload) {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload.content)) return payload.content;
+  if (Array.isArray(payload.data?.content)) return payload.data.content;
+  if (Array.isArray(payload.data)) return payload.data;
+  return [];
+}
+
+function getAllCandidateNames(item) {
+  if (!item) return [];
+  if (typeof item === 'string') return [item];
+  return [
+    item.name,
+    item.nameUz,
+    item.nameRu,
+    item.nameEn,
+    item.title,
+    item.titleUz,
+    item.titleRu,
+    item.titleEn,
+  ].filter((v) => typeof v === 'string' && v.trim());
+}
+
+function findMatchingApiFaculty(staticFac, apiFaculties) {
+  const staticNames = (staticFac.matchNames || [staticFac.title]).map(normalizeMatchStr).filter(Boolean);
+  const keywords = (staticFac.matchKeywords || []).map(normalizeMatchStr).filter(Boolean);
+
+  for (const apiFac of apiFaculties) {
+    const apiNames = getAllCandidateNames(apiFac).map(normalizeMatchStr).filter(Boolean);
+    if (apiNames.some((an) => staticNames.some((sn) => an === sn))) {
+      return apiFac;
+    }
+  }
+
+  for (const apiFac of apiFaculties) {
+    const apiNames = getAllCandidateNames(apiFac).map(normalizeMatchStr).filter(Boolean);
+    if (apiNames.some((an) => keywords.some((kw) => an.includes(kw)))) {
+      return apiFac;
+    }
+  }
+
+  for (const apiFac of apiFaculties) {
+    const apiNames = getAllCandidateNames(apiFac).map(normalizeMatchStr).filter(Boolean);
+    if (apiNames.some((an) => staticNames.some((sn) => an.includes(sn)))) {
+      return apiFac;
+    }
+  }
+
+  return null;
+}
+
+function findMatchingApiDepartment(deptName, apiDepartments) {
+  const stripSuffix = (s) => s.replace(/kafedrasi|kafedra|кафедра|departmentof|department/g, '');
+  const cleanStatic = stripSuffix(normalizeMatchStr(deptName));
+  if (!cleanStatic) return null;
+
+  for (const apiDept of apiDepartments) {
+    const apiNames = getAllCandidateNames(apiDept)
+      .map((n) => stripSuffix(normalizeMatchStr(n)))
+      .filter(Boolean);
+    if (apiNames.some((an) => an === cleanStatic || an.includes(cleanStatic) || cleanStatic.includes(an))) {
+      return apiDept;
+    }
+  }
+
+  return null;
+}
 
 // ==== izoh: DirectionsTab ma'lumotlari ====
 const pieData = [
@@ -220,8 +339,112 @@ const mastersData = [
 ];
 
 export default function InfographicPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = (i18n.language || 'uz').split('-')[0].toLowerCase();
   const [activeTab, setActiveTab] = useState('kunduzgi');
+  const [apiFaculties, setApiFaculties] = useState([]);
+  const [apiDepartments, setApiDepartments] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadFacultiesAndDepartments = async () => {
+      try {
+        const [facRes, deptRes] = await Promise.allSettled([
+          facultiesAPI.getLanding(0, 50, lang),
+          departmentsAPI.getLanding(0, 50, lang),
+        ]);
+        if (!isMounted) return;
+        const rawFac = facRes.status === 'fulfilled' ? extractApiList(facRes.value) : [];
+        const rawDept = deptRes.status === 'fulfilled' ? extractApiList(deptRes.value) : [];
+        setApiFaculties(rawFac);
+        setApiDepartments(rawDept);
+      } catch (err) {
+        console.warn('Failed to load faculties/departments for infographic page:', err?.message);
+      }
+    };
+    loadFacultiesAndDepartments();
+    return () => {
+      isMounted = false;
+    };
+  }, [lang]);
+
+  const resolvedFaculties = useMemo(() => {
+    return faculties.map((staticFac) => {
+      const matchedApiFac = findMatchingApiFaculty(staticFac, apiFaculties);
+
+      let matchedDepts = [];
+      if (matchedApiFac) {
+        matchedDepts = apiDepartments
+          .filter((d) => {
+            const dFacId = d.faculty?.id != null ? d.faculty.id : d.facultyId;
+            const matchesId = dFacId != null && String(dFacId) === String(matchedApiFac.id);
+            const matchesName =
+              (d.faculty?.name && d.faculty.name === matchedApiFac.name) ||
+              (typeof d.faculty === 'string' && d.faculty === matchedApiFac.name);
+            return matchesId || matchesName;
+          })
+          .map((d) => {
+            const name = localizedField(d, 'name', lang, d.name || 'Kafedra');
+            return {
+              id: d.id,
+              name,
+              href: `/department-staff?id=${d.id}`,
+              state: { department: { ...d, id: d.id, name }, faculty: matchedApiFac },
+            };
+          });
+      }
+
+      if (matchedDepts.length === 0) {
+        matchedDepts = staticFac.departments.map((depName, idx) => {
+          const matchedApiDept = findMatchingApiDepartment(depName, apiDepartments);
+          if (matchedApiDept) {
+            const name = localizedField(matchedApiDept, 'name', lang, depName);
+            return {
+              id: matchedApiDept.id,
+              name,
+              href: `/department-staff?id=${matchedApiDept.id}`,
+              state: { department: { ...matchedApiDept, id: matchedApiDept.id, name } },
+            };
+          }
+          const formattedName = lang === 'uz' ? toUzbekLatin(depName) : depName;
+          return {
+            id: `${staticFac.id}-${idx}`,
+            name: formattedName,
+            href: '/department-staff',
+            state: { department: { name: formattedName } },
+          };
+        });
+      }
+
+      const formattedApiFaculty = matchedApiFac
+        ? {
+            ...matchedApiFac,
+            id: matchedApiFac.id,
+            name: localizedField(matchedApiFac, 'name', lang, staticFac.title),
+            description: localizedField(matchedApiFac, 'description', lang, ''),
+            logo: getFileUrl(matchedApiFac.logoLink || matchedApiFac.logo) || logoImg,
+          }
+        : null;
+
+      return {
+        ...staticFac,
+        apiFaculty: formattedApiFaculty,
+        resolvedDepartments: matchedDepts,
+      };
+    });
+  }, [apiFaculties, apiDepartments, lang]);
+
+  const displayTopStats = useMemo(() => {
+    return topStats.map((stat) => {
+      if (stat.label === 'Fakultet' && apiFaculties.length > 0) {
+        return { ...stat, value: String(apiFaculties.length) };
+      }
+      if (stat.label === 'Kafedra' && apiDepartments.length > 0) {
+        return { ...stat, value: String(apiDepartments.length) };
+      }
+      return stat;
+    });
+  }, [apiFaculties.length, apiDepartments.length]);
 
   const tabs = [
     { id: 'kunduzgi', label: "Kunduzgi ta'lim (21)" },
@@ -281,7 +504,7 @@ export default function InfographicPage() {
           <div className="flex-1 flex flex-col gap-6">
             <div className="flex flex-col gap-6">
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                {topStats.map((stat, idx) => (
+                {displayTopStats.map((stat, idx) => (
                   <div key={idx} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col items-center justify-center text-center">
                     <stat.icon className={`w-8 h-8 mb-3 ${stat.color}`} />
                     <h3 className="text-3xl font-black text-slate-800 mb-1">{stat.value}</h3>
@@ -318,23 +541,38 @@ export default function InfographicPage() {
                 <h2 className="text-2xl font-bold text-slate-800">Fakultetlar</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                {faculties.map((fac, idx) => (
-                  <div key={idx} className={`bg-white rounded-2xl shadow-sm border ${fac.borderColor} overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow`}>
-                    <div className={`p-5 pb-4 border-b ${fac.borderColor} ${fac.bgColor} flex flex-col items-center text-center`}>
+                {resolvedFaculties.map((fac, idx) => (
+                  <div key={fac.id || idx} className={`bg-white rounded-2xl shadow-sm border ${fac.borderColor} overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow`}>
+                    <Link
+                      to={fac.apiFaculty ? '/faculty-about' : '/faculties'}
+                      state={fac.apiFaculty ? { faculty: fac.apiFaculty } : undefined}
+                      className={`p-5 pb-4 border-b ${fac.borderColor} ${fac.bgColor} flex flex-col items-center text-center hover:brightness-[0.98] transition-all`}
+                    >
                       <fac.icon className={`w-10 h-10 mb-4 ${fac.color}`} />
                       <h3 className={`font-bold text-sm ${fac.color} min-h-[40px]`}>{fac.title}</h3>
-                    </div>
+                    </Link>
                     <div className="p-5 flex-1 flex flex-col">
-                      <ul className="space-y-3 flex-1 mb-4">
-                        {fac.departments.map((dep, dIdx) => (
-                          <li key={dIdx} className="flex items-start gap-2">
-                            <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${fac.dotColor}`}></div>
-                            <span className="text-xs text-slate-600 leading-tight">{dep}</span>
+                      <ul className="space-y-1.5 flex-1 mb-4">
+                        {fac.resolvedDepartments.map((dep, dIdx) => (
+                          <li key={dep.id || dIdx}>
+                            <Link
+                              to={dep.href}
+                              state={dep.state}
+                              className="group flex items-start gap-2 rounded-lg px-2 py-1.5 -mx-2 hover:bg-slate-50 transition-colors"
+                            >
+                              <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${fac.dotColor}`}></div>
+                              <span className="flex-1 text-xs text-slate-600 group-hover:text-[#0c1f4a] font-medium leading-tight transition-colors">
+                                {dep.name}
+                              </span>
+                              <ChevronRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
+                            </Link>
                           </li>
                         ))}
                       </ul>
                       <div className="text-center pt-3 border-t border-slate-100">
-                        <span className={`text-xs font-bold ${fac.color}`}>{fac.count}</span>
+                        <span className={`text-xs font-bold ${fac.color}`}>
+                          {fac.resolvedDepartments.length} ta kafedra
+                        </span>
                       </div>
                     </div>
                   </div>
